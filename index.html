@@ -1291,6 +1291,22 @@
     border-left: 3px solid var(--color-border-strong);
     color: var(--color-ink-muted);
   }
+  /* Dark mode only (2026-11-16): the job-name text on the month calendar must stay
+     light (the normal dark-mode text color) whether or not a color is picked for the task.
+     Before this, a Task 1 chip with no color picked inherited the day box's default
+     button text color, which is black, and Task 2 / Task 3 chips with no color picked used
+     the dimmer muted gray. Chips WITH a color already use the normal text color inline.
+     Light mode is unchanged. */
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .calendar-day-job,
+    :root:not([data-theme="light"]) .calendar-day-job-secondary {
+      color: var(--color-ink);
+    }
+  }
+  :root[data-theme="dark"] .calendar-day-job,
+  :root[data-theme="dark"] .calendar-day-job-secondary {
+    color: var(--color-ink);
+  }
 
   /* Locks the per-person Schedule tab's day-box size (added 2026-09-30,
      Jonathan: "lock the size of the schedule calendar boxes. i dont want
