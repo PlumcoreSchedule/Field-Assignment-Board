@@ -1919,6 +1919,26 @@
     min-width: 0;
   }
   .tm-send-row { display: flex; justify-content: flex-end; gap: 10px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+  /* Photos of the work / invoices at the bottom of the T&M ticket (added 2026-11-30). */
+  .tm-photo-group { display: flex; flex-direction: column; gap: 8px; }
+  .tm-photo-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .tm-photo-add { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; background: var(--color-surface); color: var(--color-ink); border-color: var(--color-border-strong); }
+  .tm-photo-add:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .tm-photo-add.is-disabled { opacity: 0.5; cursor: not-allowed; }
+  .tm-photo-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .tm-photo-count { font-size: var(--text-sm); color: var(--color-ink-muted); }
+  .tm-photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+  .tm-photo-grid:empty { display: none; }
+  .tm-photo-thumb { position: relative; height: 96px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface-alt); }
+  .tm-photo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .tm-photo-remove {
+    position: absolute; top: 3px; right: 3px; width: 30px; height: 30px; padding: 0;
+    border: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(0, 0, 0, 0.65); color: #FFFFFF; font-size: 20px; line-height: 30px; text-align: center;
+  }
+  .tm-photo-help { font-size: var(--text-xs); color: var(--color-ink-muted); line-height: 1.45; }
+  .tm-photo-msg { font-size: var(--text-sm); color: var(--color-danger); }
+  .tm-photo-msg[hidden] { display: none; }
   .tm-status-msg { font-size: var(--text-sm); padding: 8px 10px; border-radius: var(--radius-sm); background: var(--color-surface-alt); }
   .tm-status-msg[hidden] { display: none; }
   .tm-status-msg.is-success { background: var(--color-accent-soft); color: var(--color-accent); }
@@ -2418,6 +2438,26 @@
       <div class="tm-materials-head"><span>Qty</span><span>Size</span><span>Material Description</span></div>
       <div id="tmMaterialsRows"></div>
     </div>
+
+    <span class="tm-ticket-section-label">Photos of the Work (optional)</span>
+    <div class="tm-photo-group">
+      <div class="tm-photo-actions">
+        <label class="btn tm-photo-add" id="tmPhotoWorkAddLabel">Add photo<input type="file" accept="image/*" multiple id="tmPhotoWorkInput" class="tm-photo-input" /></label>
+        <span class="tm-photo-count" id="tmPhotoWorkCount"></span>
+      </div>
+      <div class="tm-photo-grid" id="tmPhotoWorkGrid"></div>
+    </div>
+
+    <span class="tm-ticket-section-label">Invoices / Receipts (optional)</span>
+    <div class="tm-photo-group">
+      <div class="tm-photo-actions">
+        <label class="btn tm-photo-add" id="tmPhotoInvoiceAddLabel">Add photo<input type="file" accept="image/*" multiple id="tmPhotoInvoiceInput" class="tm-photo-input" /></label>
+        <span class="tm-photo-count" id="tmPhotoInvoiceCount"></span>
+      </div>
+      <div class="tm-photo-grid" id="tmPhotoInvoiceGrid"></div>
+    </div>
+    <div class="tm-photo-help" id="tmPhotoHelp"></div>
+    <div class="tm-photo-msg" id="tmPhotoMsg" hidden></div>
 
     <div class="tm-send-row">
       <button type="button" id="tmTicketSendBtn" class="btn btn-primary">Send Ticket</button>
@@ -4822,6 +4862,11 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     var noneBox = q('tmMaterialsNone');
     if (noneBox) noneBox.checked = false;
     renderTmMaterialsRows();
+    tmPhotos = { work: [], invoice: [] };
+    tmPhotoSession++;
+    tmPhotoBusy = false;
+    setTmPhotoMsg('');
+    renderTmPhotos();
     scrollTmTicketToTop();
   }
 
@@ -4880,6 +4925,283 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     el.hidden = false;
     el.textContent = msg;
     el.className = 'tm-status-msg' + (kind === 'error' ? ' is-error' : kind === 'success' ? ' is-success' : '');
+  }
+
+  // ---------- T&M ticket photos (added 2026-11-30) ----------
+  // Jonathan: employees can add photos of the work and of invoices at the bottom of the
+  // digital ticket. Up to TM_PHOTO_MAX_COUNT photos in total (both groups together). Each photo
+  // is shrunk right on the phone (a JPEG no wider than 1280px, 1600px for invoices) and kept in
+  // memory only - photos are NOT saved to Firestore (they are not part of the saved ticket
+  // payload) and nothing is uploaded anywhere. At Send they become extra pages at the end of
+  // the emailed ticket PDF (see appendTmPhotoPages()). Together they are kept under
+  // TM_PHOTO_BUDGET_BYTES so the PDF stays inside the EmailJS attachment size limit.
+  var TM_PHOTO_MAX_COUNT = 6;
+  var TM_PHOTO_BUDGET_BYTES = 1000000;
+  var TM_PDF_MAX_DATAURI_CHARS = 1900000;
+  var TM_PHOTO_HELP = 'Optional. Work photos and invoices together can be up to 6 photos. They are shrunk and added as pages at the end of the ticket PDF that is emailed. Photos are not stored on the board.';
+  var tmPhotos = { work: [], invoice: [] };
+  var tmPhotoBusy = false;
+  var tmPhotoSession = 0;
+
+  function tmPhotoCount() {
+    return tmPhotos.work.length + tmPhotos.invoice.length;
+  }
+
+  function tmPhotoBytes(p) {
+    var i = p.src.indexOf(',');
+    return Math.round((p.src.length - (i + 1)) * 0.75);
+  }
+
+  function setTmPhotoMsg(msg) {
+    var el = q('tmPhotoMsg');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.hidden = !msg;
+  }
+
+  function tmLoadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('image could not be read')); };
+      img.src = src;
+    });
+  }
+
+  function tmEncodeJpeg(img, srcW, srcH, maxSide, quality) {
+    var scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+    var w = Math.max(1, Math.round(srcW * scale));
+    var h = Math.max(1, Math.round(srcH * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return { src: canvas.toDataURL('image/jpeg', quality), w: w, h: h };
+  }
+
+  // Reads one chosen picture file and returns a Promise of { src, w, h }: a JPEG data URL,
+  // shrunk until it is under a per-photo size cap.
+  function tmCompressFile(file, kind) {
+    var maxSide = (kind === 'invoice') ? 1600 : 1280;
+    var startQuality = (kind === 'invoice') ? 0.75 : 0.7;
+    var capBytes = (kind === 'invoice') ? 300000 : 200000;
+    var urlApi = window.URL || window.webkitURL;
+    return new Promise(function (resolve, reject) {
+      var objUrl = null;
+      function release() {
+        if (objUrl) { try { urlApi.revokeObjectURL(objUrl); } catch (e) { /* ignore */ } objUrl = null; }
+      }
+      function withSrc(src) {
+        tmLoadImage(src).then(function (img) {
+          release();
+          var sw = img.naturalWidth || img.width;
+          var sh = img.naturalHeight || img.height;
+          if (!sw || !sh) { reject(new Error('empty image')); return; }
+          var side = maxSide;
+          var quality = startQuality;
+          var out = tmEncodeJpeg(img, sw, sh, side, quality);
+          var tries = 0;
+          while (tmPhotoBytes(out) > capBytes && tries < 6) {
+            tries++;
+            if (quality > 0.5) { quality = Math.max(0.45, quality - 0.1); } else { side = Math.round(side * 0.85); }
+            out = tmEncodeJpeg(img, sw, sh, side, quality);
+          }
+          resolve(out);
+        }).catch(function (err) { release(); reject(err); });
+      }
+      if (urlApi && urlApi.createObjectURL) {
+        objUrl = urlApi.createObjectURL(file);
+        withSrc(objUrl);
+      } else {
+        var fr = new FileReader();
+        fr.onload = function () { withSrc(fr.result); };
+        fr.onerror = function () { reject(new Error('file could not be read')); };
+        fr.readAsDataURL(file);
+      }
+    });
+  }
+
+  function renderTmPhotos() {
+    var total = tmPhotoCount();
+    var kinds = ['work', 'invoice'];
+    for (var k = 0; k < kinds.length; k++) {
+      (function (kind) {
+        var cap = (kind === 'work') ? 'Work' : 'Invoice';
+        var grid = q('tmPhoto' + cap + 'Grid');
+        var input = q('tmPhoto' + cap + 'Input');
+        var label = q('tmPhoto' + cap + 'AddLabel');
+        var count = q('tmPhoto' + cap + 'Count');
+        if (!grid || !input || !label || !count) return;
+        grid.innerHTML = '';
+        tmPhotos[kind].forEach(function (p, idx) {
+          var cell = document.createElement('div');
+          cell.className = 'tm-photo-thumb';
+          var img = document.createElement('img');
+          img.src = p.src;
+          img.alt = ((kind === 'work') ? 'Work photo ' : 'Invoice photo ') + (idx + 1);
+          var rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'tm-photo-remove';
+          rm.setAttribute('aria-label', 'Remove this photo');
+          rm.textContent = '×';
+          rm.addEventListener('click', function () {
+            if (tmPhotoBusy || tmTicketSending) return;
+            tmPhotos[kind].splice(idx, 1);
+            setTmPhotoMsg('');
+            renderTmPhotos();
+          });
+          cell.appendChild(img);
+          cell.appendChild(rm);
+          grid.appendChild(cell);
+        });
+        var disabled = tmPhotoBusy || tmTicketSending || total >= TM_PHOTO_MAX_COUNT;
+        input.disabled = disabled;
+        label.className = 'btn tm-photo-add' + (disabled ? ' is-disabled' : '');
+        var n = tmPhotos[kind].length;
+        count.textContent = n ? (n + (n === 1 ? ' photo' : ' photos')) : 'None added';
+      })(kinds[k]);
+    }
+    var help = q('tmPhotoHelp');
+    if (help) help.textContent = total + ' of ' + TM_PHOTO_MAX_COUNT + ' photos added. ' + TM_PHOTO_HELP;
+  }
+
+  function tmAddPhotos(kind, fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return;
+    var space = TM_PHOTO_MAX_COUNT - tmPhotoCount();
+    if (space <= 0) {
+      setTmPhotoMsg('Only ' + TM_PHOTO_MAX_COUNT + ' photos fit on one ticket. Remove one to add another.');
+      return;
+    }
+    var notes = [];
+    if (files.length > space) {
+      files = files.slice(0, space);
+      notes.push('Only ' + TM_PHOTO_MAX_COUNT + ' photos fit on one ticket, so the extra ones were not added.');
+    }
+    var session = tmPhotoSession;
+    var bad = 0;
+    tmPhotoBusy = true;
+    setTmPhotoMsg('');
+    renderTmPhotos();
+    var chain = Promise.resolve();
+    files.forEach(function (f) {
+      chain = chain.then(function () {
+        if (session !== tmPhotoSession) return null;
+        if (f.type && f.type.indexOf('image/') !== 0) { bad++; return null; }
+        return tmCompressFile(f, kind).then(function (p) {
+          if (session !== tmPhotoSession) return;
+          tmPhotos[kind].push(p);
+          renderTmPhotos();
+        }).catch(function (err) {
+          console.error('T&M photo could not be read', err);
+          bad++;
+        });
+      });
+    });
+    chain.then(function () {
+      if (session !== tmPhotoSession) return;
+      tmPhotoBusy = false;
+      if (bad) {
+        notes.push(bad + (bad === 1 ? ' file' : ' files') + ' could not be read as a photo and ' + (bad === 1 ? 'was' : 'were') + ' skipped.');
+      }
+      setTmPhotoMsg(notes.join(' '));
+      renderTmPhotos();
+    });
+  }
+
+  // Re-shrinks (copies of) the photos until all together are under the budget, so the PDF
+  // always fits the email attachment limit. Resolves to { work: [...], invoice: [...] }.
+  function tmShrinkPhoto(p, pass) {
+    return tmLoadImage(p.src).then(function (img) {
+      var quality = Math.max(0.4, 0.62 - pass * 0.06);
+      var out = tmEncodeJpeg(img, p.w, p.h, Math.round(Math.max(p.w, p.h) * 0.85), quality);
+      p.src = out.src;
+      p.w = out.w;
+      p.h = out.h;
+    });
+  }
+
+  function tmPrepareTicketPhotos() {
+    var out = { work: [], invoice: [] };
+    ['work', 'invoice'].forEach(function (kind) {
+      tmPhotos[kind].forEach(function (p) { out[kind].push({ src: p.src, w: p.w, h: p.h }); });
+    });
+    var all = out.work.concat(out.invoice);
+    function total() {
+      var sum = 0;
+      for (var i = 0; i < all.length; i++) sum += tmPhotoBytes(all[i]);
+      return sum;
+    }
+    function pass(n) {
+      if (!all.length || total() <= TM_PHOTO_BUDGET_BYTES || n >= 5) return Promise.resolve(out);
+      var chain = Promise.resolve();
+      all.forEach(function (p) {
+        chain = chain.then(function () { return tmShrinkPhoto(p, n); });
+      });
+      return chain.then(function () { return pass(n + 1); });
+    }
+    return pass(0);
+  }
+
+  // Adds the photo pages after the ticket's own pages. Photos go in as JPEGs exactly as they
+  // are (jsPDF does not re-encode a JPEG), so the PDF size is about the size of the photos.
+  function appendTmPhotoPages(doc, photos) {
+    var pageW = doc.internal.pageSize.getWidth();
+    var pageH = doc.internal.pageSize.getHeight();
+    var m = PDF_MARGIN_PT;
+    var contentW = pageW - m * 2;
+    function heading(text, y) {
+      doc.setFillColor(30, 86, 49);
+      doc.rect(m, y, contentW, 20, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.text(text.toUpperCase(), m + 8, y + 14);
+      doc.setTextColor(26, 26, 26);
+      return y + 30;
+    }
+    function caption(text, x, y) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(102, 102, 102);
+      doc.text(text, x, y);
+      doc.setTextColor(26, 26, 26);
+    }
+    function place(photo, x, y, boxW, boxH) {
+      var s = Math.min(boxW / photo.w, boxH / photo.h);
+      var w = photo.w * s;
+      var h = photo.h * s;
+      doc.addImage(photo.src, 'JPEG', x + (boxW - w) / 2, y, w, h);
+    }
+    var work = photos.work || [];
+    var inv = photos.invoice || [];
+    if (work.length) {
+      var gap = 16;
+      var cellW = (contentW - gap) / 2;
+      var imgH = 290;
+      var rowH = 14 + imgH + 14;
+      doc.addPage();
+      var y = heading('Photos of the Work', m);
+      for (var i = 0; i < work.length; i++) {
+        var col = i % 2;
+        if (col === 0 && i > 0) { y += rowH; }
+        if (col === 0 && i > 0 && y + rowH > pageH - m) {
+          doc.addPage();
+          y = heading('Photos of the Work (continued)', m);
+        }
+        var x = m + col * (cellW + gap);
+        caption('Photo ' + (i + 1) + ' of ' + work.length, x, y + 9);
+        place(work[i], x, y + 14, cellW, imgH);
+      }
+    }
+    for (var j = 0; j < inv.length; j++) {
+      doc.addPage();
+      var yy = heading('Invoice / Receipt ' + (j + 1) + ' of ' + inv.length, m);
+      place(inv[j], m, yy, contentW, pageH - m - yy);
+    }
   }
 
   function buildTmTicketPayload() {
@@ -5098,7 +5420,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   var PDF_JPEG_QUALITY = 0.9;
   var PDF_MARGIN_PT = 36;
 
-  function generateTmTicketPdfDataUri(t, suppliersText, subcontractorsText, equipmentText, htmlOverride) {
+  function generateTmTicketPdfDataUri(t, suppliersText, subcontractorsText, equipmentText, htmlOverride, photos) {
     return new Promise(function (resolve, reject) {
       if (!window.jspdf || !window.jspdf.jsPDF || !window.html2canvas) {
         reject(new Error('PDF libraries (jsPDF/html2canvas) not loaded'));
@@ -5181,6 +5503,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
           // plain toDataURL()) don't show and don't need — stripped here so
           // what's handed to EmailJS is a plain "data:application/pdf;
           // base64,..." string, matching their documented format exactly.
+          if (photos && ((photos.work && photos.work.length) || (photos.invoice && photos.invoice.length))) {
+            appendTmPhotoPages(doc, photos);
+          }
           var raw = doc.output('datauristring');
           var marker = ';base64,';
           var idx = raw.indexOf(marker);
@@ -5195,22 +5520,27 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
   }
 
-  function finishTmTicketSend(saved, emailed, warningMsg) {
+  function finishTmTicketSend(saved, emailed, warningMsg, photoNote) {
     tmTicketSending = false;
     els.tmTicketSendBtn.disabled = false;
     els.tmTicketSendBtn.textContent = 'Send Ticket';
     if (emailed) {
-      setTmTicketStatus('success', 'Ticket sent to ' + TM_EMAILJS_RECIPIENT_LABEL + (saved ? ' and saved.' : '.'));
+      setTmTicketStatus('success', 'Ticket sent to ' + TM_EMAILJS_RECIPIENT_LABEL + (saved ? ' and saved.' : '.') + (photoNote ? (' ' + photoNote) : ''));
       resetTmTicketForm();
     } else if (saved) {
       setTmTicketStatus('error', 'Ticket saved. ' + (warningMsg || ''));
     } else {
       setTmTicketStatus('error', warningMsg || 'Something went wrong — please try again, or let the office know directly.');
     }
+    renderTmPhotos();
   }
 
   function sendTmTicket() {
     if (tmTicketSending) return;
+    if (tmPhotoBusy) {
+      setTmTicketStatus('error', 'Your photos are still being added - please wait a moment, then press Send Ticket again.');
+      return;
+    }
     var payload = buildTmTicketPayload();
     if (!payload.jobName || !payload.workDate) {
       setTmTicketStatus('error', 'Please fill in at least the Customer/Job Name and Date before sending.');
@@ -5223,6 +5553,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.tmTicketSendBtn.disabled = true;
     els.tmTicketSendBtn.textContent = 'Sending…';
     setTmTicketStatus('', '');
+    renderTmPhotos();
 
     var suppliersText = (payload.suppliers.length ? payload.suppliers.join(', ') : 'None') + (payload.supplierOther ? ('; Other: ' + payload.supplierOther) : '');
     var subcontractorsText = (payload.subcontractors.length ? payload.subcontractors.join(', ') : 'None') + (payload.subcontractorOther ? ('; Other: ' + payload.subcontractorOther) : '');
@@ -5247,7 +5578,22 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // just comes back null below and the ticket still saves/emails exactly
     // as before — a PDF attachment is a nice-to-have, never a precondition
     // for the ticket itself going through.
-    var pdfPromise = generateTmTicketPdfDataUri(payload, suppliersText, subcontractorsText, equipmentText).catch(function (err) {
+    // Photos (2026-11-30): shrunk to fit the size budget, then added as extra PDF pages. If the
+    // PDF with photos fails or is still too big for the email attachment limit, it is rebuilt
+    // WITHOUT the photos so the ticket itself still goes out, and the employee is told.
+    var hadPhotos = tmPhotoCount() > 0;
+    var photosInPdf = false;
+    var pdfPromise = tmPrepareTicketPhotos().then(function (photos) {
+      return generateTmTicketPdfDataUri(payload, suppliersText, subcontractorsText, equipmentText, undefined, photos).then(function (uri) {
+        if (hadPhotos && uri.length > TM_PDF_MAX_DATAURI_CHARS) { throw new Error('PDF with photos is too large to attach'); }
+        photosInPdf = hadPhotos;
+        return uri;
+      }).catch(function (err) {
+        if (!hadPhotos) { throw err; }
+        console.error('T&M ticket PDF with photos failed - rebuilding it without the photos', err);
+        return generateTmTicketPdfDataUri(payload, suppliersText, subcontractorsText, equipmentText);
+      });
+    }).catch(function (err) {
       console.error('T&M ticket PDF generation failed — sending without an attachment', err);
       return null;
     });
@@ -5286,8 +5632,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         templateParams.ticket_pdf = pdfDataUri;
         templateParams.ticket_filename = buildTmTicketPdfFilename(payload);
       }
+      var photoNote = '';
+      if (hadPhotos) {
+        photoNote = photosInPdf ? 'Your photos were included in the ticket PDF.' : 'The photos could not be attached (too large), so please send them to the office separately.';
+      }
       window.emailjs.send(TM_EMAILJS_SERVICE_ID, TM_EMAILJS_TEMPLATE_ID, templateParams, TM_EMAILJS_PUBLIC_KEY).then(function () {
-        finishTmTicketSend(saveDone, true, '');
+        finishTmTicketSend(saveDone, true, '', photoNote);
       }).catch(function (err) {
         console.error('T&M ticket email failed', err);
         finishTmTicketSend(saveDone, false, 'Saved, but the email could not be sent. Please let the office know directly.');
@@ -5697,6 +6047,16 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.tmTicketBackBtn.addEventListener('click', closeTmTicketView);
     els.tmTicketViewLogBtn.addEventListener('click', openTmTicketLogView);
     els.tmTicketSendBtn.addEventListener('click', sendTmTicket);
+    q('tmPhotoWorkInput').addEventListener('change', function (e) {
+      var picked = e.target.files;
+      tmAddPhotos('work', picked);
+      e.target.value = '';
+    });
+    q('tmPhotoInvoiceInput').addEventListener('change', function (e) {
+      var picked = e.target.files;
+      tmAddPhotos('invoice', picked);
+      e.target.value = '';
+    });
     els.tmTicketLogBackBtn.addEventListener('click', closeTmTicketLogView);
     els.tmTicketLogRefreshBtn.addEventListener('click', loadTmTicketLog);
   }
