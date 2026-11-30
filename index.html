@@ -4918,7 +4918,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     lines.push('');
     lines.push('Names of Techs on Job: ' + (t.techs || ''));
     lines.push('# of Men on Crew: ' + (t.crewSize || ''));
-    lines.push('Start Time: ' + (t.startTime || '') + '    End Time: ' + (t.endTime || ''));
+    lines.push('Start Time: ' + formatTime12(t.startTime || '') + '    End Time: ' + formatTime12(t.endTime || ''));
     lines.push('');
     lines.push('DESCRIPTION OF WORK PERFORMED:');
     lines.push(t.workDescription || '(none entered)');
@@ -4979,6 +4979,20 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     return '<div style="background:#1E5631;color:#FFFFFF;font-family:Arial,sans-serif;font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;padding:6px 10px;border-radius:3px;margin:16px 0 8px;">' + escapeHtml(text) + '</div>';
   }
 
+  // Turns the 24-hour value a time box holds ("13:05") into standard 12-hour time ("1:05 PM").
+  // Added 2026-11-30 (Jonathan: T&M tickets were arriving in military time). Anything that
+  // is not a plain HH:MM value (including empty) is returned unchanged.
+  function formatTime12(v) {
+    var m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(v == null ? '' : v).replace(/^\s+|\s+$/g, ''));
+    if (!m) { return v == null ? '' : String(v); }
+    var h = parseInt(m[1], 10);
+    if (h > 23) { return String(v); }
+    var ap = h >= 12 ? 'PM' : 'AM';
+    var h12 = h % 12;
+    if (h12 === 0) { h12 = 12; }
+    return h12 + ':' + m[2] + ' ' + ap;
+  }
+
   function pdfFieldRowHtml(label, value) {
     return '<div style="display:table;width:100%;table-layout:fixed;margin-bottom:5px;">' +
       '<div style="display:table-cell;width:230px;font-family:Arial,sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:0.03em;color:#666666;vertical-align:top;padding-right:10px;">' + escapeHtml(label) + '</div>' +
@@ -5031,8 +5045,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     h.push(pdfSectionLabelHtml('Crew & Time on Job'));
     h.push(pdfFieldRowHtml('Names of Techs on Job', t.techs));
     h.push(pdfFieldRowHtml('# of Men on Crew', t.crewSize));
-    h.push(pdfFieldRowHtml('Start Time', t.startTime));
-    h.push(pdfFieldRowHtml('End Time', t.endTime));
+    h.push(pdfFieldRowHtml('Start Time', formatTime12(t.startTime)));
+    h.push(pdfFieldRowHtml('End Time', formatTime12(t.endTime)));
     h.push('</div>');
 
     h.push(pdfSectionLabelHtml('Description of Work Performed'));
@@ -5253,8 +5267,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         work_date: payload.workDate,
         techs: payload.techs,
         crew_size: payload.crewSize,
-        start_time: payload.startTime,
-        end_time: payload.endTime,
+        start_time: formatTime12(payload.startTime),
+        end_time: formatTime12(payload.endTime),
         work_description: payload.workDescription,
         suppliers: suppliersText,
         subcontractors: subcontractorsText,
