@@ -379,6 +379,7 @@
     }
     .topbar .mobile-line-break { order: 3; }
     #combinedCalendarBtn { order: 4; }
+    .topbar .topbar-sched-stack { order: 4; }
     #tmTicketBtn { order: 6; }
     #authSignedInAs {
       order: 7;
@@ -695,7 +696,9 @@
        only `left` set (no top/bottom), the absolutely positioned button keeps
        its normal vertical spot inside its row; left:16px lines it up with the
        left edge of the cards below. Phones keep their own layout (<=720px). */
-    .topbar #combinedCalendarBtn { position: absolute; left: 16px; }
+    .topbar .topbar-sched-stack { position: absolute; left: 16px; }
+    /* Admin button (admins only) hangs just above Full Schedule without moving it. */
+    .topbar .topbar-sched-stack #adminBtn { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; }
   }
   @media (max-width: 720px) {
     /* Full-width row so the logo + title are centered together (2026-11-12). */
@@ -1857,6 +1860,16 @@
   /* ---------- T&M field ticket (added 2026-09-29) ---------- */
   .tm-ticket-page { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 14px; }
   .tm-ticket-page[hidden] { display: none; }
+  /* Admin button + Admin page (admins only). Phones: the button sits in the flow
+     directly above Full Schedule; wide screens: see the min-width rule above. */
+  .topbar-sched-stack { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  #adminBtn[hidden] { display: none !important; }
+  .admin-page { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
+  .admin-section { margin-bottom: 22px; }
+  .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  @media (max-width: 600px) { .admin-grid { grid-template-columns: 1fr; } }
+  .admin-card { background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .admin-card h3 { margin: 0 0 6px; font-size: var(--text-base); color: var(--color-ink); }
   .tm-ticket-section-label {
     font-size: 11px;
     text-transform: uppercase;
@@ -2123,7 +2136,10 @@
         <button type="button" id="authSignedInAs" class="authgate-signedout" hidden></button>
       </div>
       <div class="topbar-right-row">
-        <button type="button" id="combinedCalendarBtn" class="combined-calendar-btn">Full Schedule</button>
+        <span class="topbar-sched-stack">
+          <button type="button" id="adminBtn" class="combined-calendar-btn" hidden>Admin</button>
+          <button type="button" id="combinedCalendarBtn" class="combined-calendar-btn">Full Schedule</button>
+        </span>
         <div class="datetime-bar datetime-bar-compact">
           <span class="datetime-date" id="datetimeDate"></span>
           <span class="datetime-clock" id="datetimeClock"></span>
@@ -2544,6 +2560,34 @@
   <div id="tmTicketLogList" style="max-width:900px;margin:0 auto;width:100%;padding:16px;"></div>
 </div>
 
+<div id="adminOverlay" class="calendar-overlay" hidden>
+  <div class="calendar-overlay-header">
+    <img src="logo.png" alt="Plumcore logo" class="brand-logo topbar-center-logo" />
+    <button type="button" id="adminBackBtn" class="calendar-back-btn">‹ Back to board</button>
+    <span class="calendar-person-name">Admin</span>
+    <div class="datetime-bar datetime-bar-compact overlay-header-datetime">
+      <span class="datetime-date"></span>
+      <span class="datetime-clock"></span>
+    </div>
+  </div>
+  <div class="admin-page">
+    <section class="admin-section" aria-label="T&amp;M tickets">
+      <span class="tm-ticket-section-label">T&amp;M Tickets</span>
+      <div class="admin-grid">
+        <div class="admin-card"><h3>Plumbing</h3><p class="projects-empty">Nothing here yet.</p></div>
+        <div class="admin-card"><h3>HVAC</h3><p class="projects-empty">Nothing here yet.</p></div>
+      </div>
+    </section>
+    <section class="admin-section" aria-label="Future projects not yet assigned">
+      <span class="tm-ticket-section-label">Future Projects (not yet assigned)</span>
+      <div class="admin-grid">
+        <div class="admin-card"><h3>Plumbing</h3><p class="projects-empty">Nothing here yet.</p></div>
+        <div class="admin-card"><h3>HVAC</h3><p class="projects-empty">Nothing here yet.</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -2701,6 +2745,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   var timeOffDivision = 'Plumbing'; // which home-screen Time-Off button opened the form (decides who it is emailed to)
   var timeOffSending = false;
   var tmTicketLogOpen = false;
+  var adminOpen = false;
   var TM_MATERIALS_ROW_COUNT = 20;
   var AUTH_EMAIL_STORAGE_KEY = 'fab_authEmailForSignIn';
   // Which flow the currently-signed-in user last completed on this device
@@ -4815,6 +4860,21 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (projectsOpenSup) renderProjectsOverlay();
     if (combinedCalendarOpen) renderCombinedCalendarOverlay();
     if (tmTicketOpen) els.tmTicketViewLogBtn.hidden = !canEdit;
+    els.adminBtn.hidden = !isAdminUser;
+    if (adminOpen && !isAdminUser) closeAdminView();
+  }
+
+  // ---- Admin page (admins only; a shell for now - sections are filled in later) ----
+  function openAdminView() {
+    if (!isAdminUser) return;
+    adminOpen = true;
+    els.adminOverlay.hidden = false;
+    els.adminOverlay.scrollTop = 0;
+  }
+
+  function closeAdminView() {
+    adminOpen = false;
+    els.adminOverlay.hidden = true;
   }
 
   // ---------------- T&M field ticket (added 2026-09-29) ----------------
@@ -5992,6 +6052,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.calendarTodayBtn.addEventListener('click', resetCalendarToToday);
 
     els.combinedCalendarBtn.addEventListener('click', openCombinedCalendarView);
+    els.adminBtn.addEventListener('click', openAdminView);
+    els.adminBackBtn.addEventListener('click', closeAdminView);
     els.combinedCalendarBackBtn.addEventListener('click', closeCombinedCalendarView);
     els.combinedCalendarPrevBtn.addEventListener('click', function () { shiftCombinedCalendarMonth(-1); });
     els.combinedCalendarNextBtn.addEventListener('click', function () { shiftCombinedCalendarMonth(1); });
@@ -6121,6 +6183,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.projectsAddBtn = q('projectsAddBtn');
 
     els.combinedCalendarBtn = q('combinedCalendarBtn');
+    els.adminBtn = q('adminBtn');
+    els.adminOverlay = q('adminOverlay');
+    els.adminBackBtn = q('adminBackBtn');
     els.combinedCalendarOverlay = q('combinedCalendarOverlay');
     els.combinedCalendarBackBtn = q('combinedCalendarBackBtn');
     els.combinedCalendarPrevBtn = q('combinedCalendarPrevBtn');
