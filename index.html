@@ -1865,6 +1865,20 @@
   .topbar-clock-group > .datetime-bar { flex: 1 1 auto; }
   .topbar-clock-group #adminBtn { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 8px; white-space: nowrap; }
   #adminBtn[hidden] { display: none !important; }
+  /* Admin button on the home header (2026-12-03): same shiny gold outline as the Field Ops bands,
+     with the same random sweeping glint (driven by the shimmer script at the bottom of the page).
+     Border is 2px, padding is 1px smaller, so the button keeps its exact size. */
+  #adminBtn {
+    --admin-fill: var(--color-surface);
+    border: 2px solid transparent;
+    padding: 7px 13px;
+    background:
+      linear-gradient(var(--admin-fill), var(--admin-fill)) padding-box,
+      linear-gradient(105deg, rgba(255, 238, 150, 0) 0%, rgba(255, 238, 150, 0) 45%, rgba(255, 238, 150, 0.95) 50%, rgba(255, 238, 150, 0) 55%, rgba(255, 238, 150, 0) 100%) 0% 0% / 300% 100% no-repeat border-box,
+      linear-gradient(115deg, #7a5a12 0%, #d4af37 9%, #f9e27d 19%, #b8860b 31%, #e9c85a 43%, #fff6c4 51%, #c9a227 60%, #8a6414 73%, #e8c75a 86%, #a67c00 100%) border-box;
+  }
+  #adminBtn:hover:not(:disabled) { --admin-fill: var(--color-accent-soft); }
+  @media (max-width: 720px) { #adminBtn { padding: 5px 9px; } }
   @media (max-width: 720px) {
     /* Phones: the date/time box is pinned to the header's top-right corner, so
        the group is pinned there instead and the box sits inside it. */
@@ -6822,7 +6836,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
 (function () {
   try {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
-    var bands = [document.querySelector('.topbar > .topbar-left'), document.querySelector('.section-divider')];
+    var bands = [document.querySelector('.topbar > .topbar-left'), document.querySelector('.section-divider'), document.getElementById('adminBtn')];
     function rand(a, b) { return a + Math.random() * (b - a); }
     function loop(el) {
       var wait = Math.round(rand(2500, 9500));
