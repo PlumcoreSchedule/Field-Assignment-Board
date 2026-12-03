@@ -1880,6 +1880,16 @@
   .admin-future-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .admin-future-head h3 { margin: 0; font-size: var(--text-base); color: var(--color-ink); }
   .projects-list.admin-future-list { padding: 8px 0 0; max-width: none; }
+  .admin-tab-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .admin-tab-btn:hover, .admin-tab-btn:focus-visible { border-color: var(--color-ink-muted); }
+  .admin-tab-title { font-weight: 700; font-size: var(--text-base); }
+  .admin-tab-sub { font-size: var(--text-xs); color: var(--color-ink-muted); }
+  #adminListOverlay .projects-toolbar { max-width: 900px; }
+  .admin-list { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
+  .admin-details { margin-top: 8px; font-size: var(--text-xs); color: var(--color-ink-muted); }
+  .admin-details summary { cursor: pointer; font-weight: 600; color: var(--color-ink); }
+  .admin-detail-line { margin-top: 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .admin-detail-line b { color: var(--color-ink); }
   .admin-card h3 { margin: 0 0 6px; font-size: var(--text-base); color: var(--color-ink); }
   .tm-ticket-section-label {
     font-size: 11px;
@@ -2587,8 +2597,15 @@
     <section class="admin-section" aria-label="T&amp;M tickets">
       <span class="tm-ticket-section-label">T&amp;M Tickets</span>
       <div class="admin-grid">
-        <div class="admin-card"><h3>Plumbing</h3><p class="projects-empty">Nothing here yet.</p></div>
-        <div class="admin-card"><h3>HVAC</h3><p class="projects-empty">Nothing here yet.</p></div>
+        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open T&amp;M tickets</span></button>
+        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open T&amp;M tickets</span></button>
+      </div>
+    </section>
+    <section class="admin-section" aria-label="Time-off requests">
+      <span class="tm-ticket-section-label">Time-Off Requests</span>
+      <div class="admin-grid">
+        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open time-off requests</span></button>
+        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open time-off requests</span></button>
       </div>
     </section>
     <section class="admin-section" aria-label="Future projects not yet assigned">
@@ -2603,6 +2620,20 @@
       </div>
     </section>
   </div>
+</div>
+
+<div id="adminListOverlay" class="calendar-overlay" hidden>
+  <div class="calendar-overlay-header">
+    <img src="logo.png" alt="Plumcore logo" class="brand-logo topbar-center-logo" />
+    <button type="button" id="adminListBackBtn" class="calendar-back-btn">‹ Back to Admin</button>
+    <span class="calendar-person-name" id="adminListTitle"></span>
+    <div class="datetime-bar datetime-bar-compact overlay-header-datetime">
+      <span class="datetime-date"></span>
+      <span class="datetime-clock"></span>
+    </div>
+  </div>
+  <div class="projects-toolbar"><button type="button" id="adminListRefreshBtn" class="btn btn-sm">Refresh</button></div>
+  <div id="adminListBody" class="admin-list"></div>
 </div>
 
 <script type="module">
@@ -4898,6 +4929,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (tmTicketOpen) els.tmTicketViewLogBtn.hidden = !canEdit;
     els.adminBtn.hidden = !isAdminUser;
     if (adminOpen && !isAdminUser) closeAdminView();
+    if (adminListOpen && !isAdminUser) closeAdminList();
     if (adminOpen) renderAdminFutureProjects();
   }
 
@@ -4916,7 +4948,159 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
   }
 
-  // ---- Admin page (admins only; a shell for now - sections are filled in later) ----
+  // ---- Admin lists: T&M tickets and time-off requests, one list per division ----
+  var adminListOpen = false;
+  var adminListKind = '';
+  var adminListDivision = '';
+  var adminListLoadId = 0;
+
+  function openAdminList(kind, division) {
+    if (!isAdminUser) return;
+    adminListOpen = true;
+    adminListKind = (kind === 'timeoff') ? 'timeoff' : 'tm';
+    adminListDivision = (division === 'HVAC') ? 'HVAC' : 'Plumbing';
+    els.adminListTitle.textContent = adminListDivision + ' — ' + (adminListKind === 'timeoff' ? 'Time-Off Requests' : 'T&M Tickets');
+    els.adminListOverlay.hidden = false;
+    els.adminListOverlay.scrollTop = 0;
+    loadAdminList();
+  }
+
+  function closeAdminList() {
+    adminListOpen = false;
+    els.adminListOverlay.hidden = true;
+  }
+
+  function loadAdminList() {
+    var kind = adminListKind;
+    var division = adminListDivision;
+    var myId = ++adminListLoadId;
+    els.adminListBody.innerHTML = '<p class="projects-empty">Loading…</p>';
+    var collName = (kind === 'timeoff') ? 'timeOffRequests' : 'tmTickets';
+    var listQuery = query(collection(firestoreDb, collName), orderBy('submittedAtClient', 'desc'), limit(300));
+    getDocs(listQuery).then(function (snap) {
+      if (!adminListOpen || myId !== adminListLoadId) return;
+      var rows = [];
+      snap.forEach(function (docSnap) {
+        var r = docSnap.data() || {};
+        // A record with no division saved counts as Plumbing (HVAC records always carry one).
+        var rowDivision = (r.division === 'HVAC') ? 'HVAC' : 'Plumbing';
+        if (rowDivision === division) rows.push(r);
+      });
+      renderAdminList(kind, rows);
+    }).catch(function (err) {
+      console.error('Failed to load admin list', err);
+      if (!adminListOpen || myId !== adminListLoadId) return;
+      els.adminListBody.innerHTML = '';
+      var msg = document.createElement('p');
+      msg.className = 'projects-empty';
+      msg.textContent = (kind === 'timeoff')
+        ? 'No saved time-off requests yet. They are saved from now on, once the "timeOffRequests" database rule has been added (ask Claude for the exact rule to paste into the Firebase Console).'
+        : 'Could not load the tickets. Try Refresh in a moment.';
+      els.adminListBody.appendChild(msg);
+    });
+  }
+
+  function adminJoin(arr, other) {
+    var parts = (Array.isArray(arr) ? arr : []).slice();
+    if (other) parts.push('Other: ' + other);
+    return parts.join(', ');
+  }
+
+  function adminWhen(ms) {
+    if (typeof ms !== 'number') return '';
+    var d = new Date(ms);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function appendAdminRow(container, title, meta, desc, pairs) {
+    var row = document.createElement('div');
+    row.className = 'tm-log-row';
+    var titleEl = document.createElement('div');
+    titleEl.className = 'tm-log-title';
+    titleEl.textContent = title;
+    row.appendChild(titleEl);
+    if (meta) {
+      var metaEl = document.createElement('div');
+      metaEl.className = 'tm-log-meta';
+      metaEl.textContent = meta;
+      row.appendChild(metaEl);
+    }
+    if (desc) {
+      var descEl = document.createElement('div');
+      descEl.className = 'tm-log-meta';
+      descEl.style.marginTop = '6px';
+      descEl.textContent = desc;
+      row.appendChild(descEl);
+    }
+    var shown = pairs.filter(function (pr) { return pr[1]; });
+    if (shown.length) {
+      var det = document.createElement('details');
+      det.className = 'admin-details';
+      var sum = document.createElement('summary');
+      sum.textContent = 'Details';
+      det.appendChild(sum);
+      shown.forEach(function (pr) {
+        var line = document.createElement('div');
+        line.className = 'admin-detail-line';
+        var label = document.createElement('b');
+        label.textContent = pr[0] + ': ';
+        line.appendChild(label);
+        line.appendChild(document.createTextNode(String(pr[1])));
+        det.appendChild(line);
+      });
+      row.appendChild(det);
+    }
+    container.appendChild(row);
+  }
+
+  function renderAdminList(kind, rows) {
+    var body = els.adminListBody;
+    body.innerHTML = '';
+    if (!rows.length) {
+      var empty = document.createElement('p');
+      empty.className = 'projects-empty';
+      empty.textContent = (kind === 'timeoff') ? 'No time-off requests saved yet.' : 'No tickets submitted yet.';
+      body.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (t) {
+      if (kind === 'timeoff') {
+        var amount = formatTimeOffAmount(t);
+        appendAdminRow(
+          body,
+          (t.employeeName || '(no name)') + ' — ' + isoToUs(t.beginDate) + ' to ' + isoToUs(t.endDate),
+          [amount, 'Sent ' + adminWhen(t.submittedAtClient), 'Submitted by: ' + (t.submittedByEmail || '—')].filter(function (x) { return x && x !== 'Sent '; }).join('  ·  '),
+          Array.isArray(t.reasons) ? t.reasons.join(', ') : '',
+          [
+            ['Request date', isoToUs(t.todayDate)],
+            ['Vacation', t.vacationUse],
+            ['Signature', t.signature ? (t.signature + (t.signatureDate ? ' (' + isoToUs(t.signatureDate) + ')' : '')) : '']
+          ]
+        );
+      } else {
+        var times = (t.startTime || t.endTime) ? (formatTime12(t.startTime) + ' – ' + formatTime12(t.endTime)) : '';
+        var materials = t.materialsNone ? 'None used from stock or truck' : (Array.isArray(t.materials) ? t.materials.map(function (m) { return (m.qty || '-') + ' x ' + (m.size || '-') + ' ' + (m.description || ''); }).join('\n') : '');
+        appendAdminRow(
+          body,
+          (t.jobName || '(no job name)') + ' — ' + (isoToUs(t.workDate) || '(no date)'),
+          ['Techs: ' + (t.techs || '—'), 'Crew: ' + (t.crewSize || '—'), times, 'Submitted by: ' + (t.submittedByEmail || '—')].filter(function (x) { return x; }).join('  ·  '),
+          t.workDescription || '',
+          [
+            ['Address', t.address],
+            ['Job / PO', t.jobPo],
+            ['Suppliers', adminJoin(t.suppliers, t.supplierOther)],
+            ['Subcontractors', adminJoin(t.subcontractors, t.subcontractorOther)],
+            ['Equipment', adminJoin(t.equipment, t.equipmentOther) + (t.equipmentHours ? ('  (Hours used: ' + t.equipmentHours + ')') : '')],
+            ['Materials', materials],
+            ['Sent', adminWhen(t.submittedAtClient)]
+          ]
+        );
+      }
+    });
+  }
+
+  // ---- Admin page (admins only; sections are filled in one at a time) ----
   function openAdminView() {
     if (!isAdminUser) return;
     adminOpen = true;
@@ -4928,6 +5112,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   }
 
   function closeAdminView() {
+    closeAdminList();
     adminOpen = false;
     els.adminOverlay.hidden = true;
   }
@@ -5929,6 +6114,21 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     return h.join('');
   }
 
+  // Keeps a copy of each time-off request that was emailed, so the Admin page can list
+  // them (collection timeOffRequests). Best effort only: if it can't be saved (for example
+  // the database rule isn't added yet) the request has already been emailed and the
+  // employee never sees a thing. Only emailed requests are kept, so a retry can't duplicate.
+  function saveTimeOffRecord(t) {
+    try {
+      var rec = {};
+      Object.keys(t).forEach(function (k) { rec[k] = t[k]; });
+      rec.submittedAtClient = Date.now();
+      addDoc(collection(firestoreDb, 'timeOffRequests'), rec).catch(function (err) {
+        console.error('Time-off record save failed', err);
+      });
+    } catch (e) { console.error('Time-off record save failed', e); }
+  }
+
   function finishTimeOffSend(emailed, warningMsg) {
     timeOffSending = false;
     els.timeOffSendBtn.disabled = false;
@@ -6004,6 +6204,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         params.ticket_filename = buildTimeOffPdfFilename(t);
       }
       window.emailjs.send(TM_EMAILJS_SERVICE_ID, TIMEOFF_EMAILJS_TEMPLATE_ID, params, TM_EMAILJS_PUBLIC_KEY).then(function () {
+        saveTimeOffRecord(t);
         finishTimeOffSend(true, '');
       }).catch(function (err) {
         console.error('Time-off email failed', err);
@@ -6109,6 +6310,11 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.combinedCalendarBtn.addEventListener('click', openCombinedCalendarView);
     els.adminBtn.addEventListener('click', openAdminView);
     els.adminBackBtn.addEventListener('click', closeAdminView);
+    els.adminListBackBtn.addEventListener('click', closeAdminList);
+    els.adminListRefreshBtn.addEventListener('click', loadAdminList);
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-tab-btn'), function (btn) {
+      btn.addEventListener('click', function () { openAdminList(btn.getAttribute('data-kind'), btn.getAttribute('data-division')); });
+    });
     els.combinedCalendarBackBtn.addEventListener('click', closeCombinedCalendarView);
     els.combinedCalendarPrevBtn.addEventListener('click', function () { shiftCombinedCalendarMonth(-1); });
     els.combinedCalendarNextBtn.addEventListener('click', function () { shiftCombinedCalendarMonth(1); });
@@ -6236,6 +6442,11 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminBtn = q('adminBtn');
     els.adminOverlay = q('adminOverlay');
     els.adminBackBtn = q('adminBackBtn');
+    els.adminListOverlay = q('adminListOverlay');
+    els.adminListBackBtn = q('adminListBackBtn');
+    els.adminListRefreshBtn = q('adminListRefreshBtn');
+    els.adminListTitle = q('adminListTitle');
+    els.adminListBody = q('adminListBody');
     els.adminFuturePlumbingAddBtn = q('adminFuturePlumbingAddBtn');
     els.adminFuturePlumbingList = q('adminFuturePlumbingList');
     els.adminFutureHvacAddBtn = q('adminFutureHvacAddBtn');
