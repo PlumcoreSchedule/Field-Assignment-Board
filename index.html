@@ -697,8 +697,6 @@
        its normal vertical spot inside its row; left:16px lines it up with the
        left edge of the cards below. Phones keep their own layout (<=720px). */
     .topbar .topbar-sched-stack { position: absolute; left: 16px; }
-    /* Admin button (admins only) hangs just above Full Schedule without moving it. */
-    .topbar .topbar-sched-stack #adminBtn { position: absolute; left: 0; right: 0; bottom: 100%; margin-bottom: 6px; }
   }
   @media (max-width: 720px) {
     /* Full-width row so the logo + title are centered together (2026-11-12). */
@@ -1860,10 +1858,19 @@
   /* ---------- T&M field ticket (added 2026-09-29) ---------- */
   .tm-ticket-page { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px 16px 32px; display: flex; flex-direction: column; gap: 14px; }
   .tm-ticket-page[hidden] { display: none; }
-  /* Admin button + Admin page (admins only). Phones: the button sits in the flow
-     directly above Full Schedule; wide screens: see the min-width rule above. */
-  .topbar-sched-stack { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+  /* Admin button (admins only) sits just left of the date/time box, without
+     moving the box or anything else (it hangs off the box's left edge). */
+  .topbar-sched-stack { display: flex; }
+  .topbar-clock-group { position: relative; display: flex; align-items: center; flex: 1 1 auto; }
+  .topbar-clock-group > .datetime-bar { flex: 1 1 auto; }
+  .topbar-clock-group #adminBtn { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); margin-right: 8px; white-space: nowrap; }
   #adminBtn[hidden] { display: none !important; }
+  @media (max-width: 720px) {
+    /* Phones: the date/time box is pinned to the header's top-right corner, so
+       the group is pinned there instead and the box sits inside it. */
+    .topbar .topbar-clock-group { position: absolute; top: 10px; right: 16px; flex: none; }
+    .topbar .topbar-clock-group .datetime-bar { position: static; }
+  }
   .admin-page { max-width: 1140px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
   .admin-section { margin-bottom: 22px; }
   .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
@@ -2141,12 +2148,14 @@
       </div>
       <div class="topbar-right-row">
         <span class="topbar-sched-stack">
-          <button type="button" id="adminBtn" class="combined-calendar-btn" hidden>Admin</button>
           <button type="button" id="combinedCalendarBtn" class="combined-calendar-btn">Full Schedule</button>
         </span>
-        <div class="datetime-bar datetime-bar-compact">
-          <span class="datetime-date" id="datetimeDate"></span>
-          <span class="datetime-clock" id="datetimeClock"></span>
+        <div class="topbar-clock-group">
+          <button type="button" id="adminBtn" class="combined-calendar-btn" hidden>Admin</button>
+          <div class="datetime-bar datetime-bar-compact">
+            <span class="datetime-date" id="datetimeDate"></span>
+            <span class="datetime-clock" id="datetimeClock"></span>
+          </div>
         </div>
       </div>
     </div>
