@@ -1864,11 +1864,15 @@
      directly above Full Schedule; wide screens: see the min-width rule above. */
   .topbar-sched-stack { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
   #adminBtn[hidden] { display: none !important; }
-  .admin-page { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
+  .admin-page { max-width: 1140px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
   .admin-section { margin-bottom: 22px; }
   .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
   @media (max-width: 600px) { .admin-grid { grid-template-columns: 1fr; } }
   .admin-card { background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  .admin-future-block { margin-top: 16px; }
+  .admin-future-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .admin-future-head h3 { margin: 0; font-size: var(--text-base); color: var(--color-ink); }
+  .projects-list.admin-future-list { padding: 8px 0 0; max-width: none; }
   .admin-card h3 { margin: 0 0 6px; font-size: var(--text-base); color: var(--color-ink); }
   .tm-ticket-section-label {
     font-size: 11px;
@@ -2580,9 +2584,13 @@
     </section>
     <section class="admin-section" aria-label="Future projects not yet assigned">
       <span class="tm-ticket-section-label">Future Projects (not yet assigned)</span>
-      <div class="admin-grid">
-        <div class="admin-card"><h3>Plumbing</h3><p class="projects-empty">Nothing here yet.</p></div>
-        <div class="admin-card"><h3>HVAC</h3><p class="projects-empty">Nothing here yet.</p></div>
+      <div class="admin-future-block">
+        <div class="admin-future-head"><h3>Plumbing</h3><button type="button" id="adminFuturePlumbingAddBtn" class="btn btn-sm btn-primary">Add project</button></div>
+        <div class="projects-list admin-future-list" id="adminFuturePlumbingList"></div>
+      </div>
+      <div class="admin-future-block">
+        <div class="admin-future-head"><h3>HVAC</h3><button type="button" id="adminFutureHvacAddBtn" class="btn btn-sm btn-primary">Add project</button></div>
+        <div class="projects-list admin-future-list" id="adminFutureHvacList"></div>
       </div>
     </section>
   </div>
@@ -3052,6 +3060,17 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         return setDoc(ref, { items: cleaned }, { merge: true }).catch(function (err) { handleProjectsWriteError(err); });
       });
     });
+  }
+
+  // Adds a blank project at the top of a project list (newest first).
+  function addProjectTo(supKey) {
+    var current = (projectsDocsCache[supKey] || []).slice();
+    current.unshift({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+      job: '', startDate: '', contractor: '', contact: '', contactPhone: '', pm: '',
+      final: false, finalDate: ''
+    });
+    saveProjectsList(supKey, current);
   }
 
   function handleProjectsWriteError(err) {
@@ -4667,6 +4686,14 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
 
     var list = els.projectsList;
     list.innerHTML = '';
+    list.appendChild(buildProjectsTable(supKey, disableControls));
+  }
+
+  // Builds the spreadsheet-style Projects table for one project list
+  // (projects/<supKey> in Firestore). Shared by the foremen's Projects page
+  // (renderProjectsOverlay) and the Admin page's Future Projects lists, so
+  // both look and behave identically.
+  function buildProjectsTable(supKey, disableControls) {
     // Shown latest Start Date first (see sortProjectsForDisplay). Every edit
     // below finds its project by id, never by position in this sorted view,
     // so what's displayed can never be mistaken for the stored order.
@@ -4770,7 +4797,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       table.appendChild(row);
     });
 
-    list.appendChild(table);
+    return table;
   }
 
   function renderForemen() {
@@ -4862,14 +4889,33 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (tmTicketOpen) els.tmTicketViewLogBtn.hidden = !canEdit;
     els.adminBtn.hidden = !isAdminUser;
     if (adminOpen && !isAdminUser) closeAdminView();
+    if (adminOpen) renderAdminFutureProjects();
+  }
+
+  // Future (not yet assigned) projects: two lists, stored like a foreman's
+  // project list (projects/futureplumbing and projects/futurehvac).
+  var ADMIN_FUTURE_PLUMBING = 'futurePlumbing';
+  var ADMIN_FUTURE_HVAC = 'futureHvac';
+
+  function renderAdminFutureProjects() {
+    var disableControls = dbUnavailable || !canEdit;
+    els.adminFuturePlumbingAddBtn.disabled = disableControls;
+    els.adminFutureHvacAddBtn.disabled = disableControls;
+    [[ADMIN_FUTURE_PLUMBING, els.adminFuturePlumbingList], [ADMIN_FUTURE_HVAC, els.adminFutureHvacList]].forEach(function (pair) {
+      pair[1].innerHTML = '';
+      pair[1].appendChild(buildProjectsTable(pair[0], disableControls));
+    });
   }
 
   // ---- Admin page (admins only; a shell for now - sections are filled in later) ----
   function openAdminView() {
     if (!isAdminUser) return;
     adminOpen = true;
+    ensureProjectsSub(ADMIN_FUTURE_PLUMBING);
+    ensureProjectsSub(ADMIN_FUTURE_HVAC);
     els.adminOverlay.hidden = false;
     els.adminOverlay.scrollTop = 0;
+    renderAdminFutureProjects();
   }
 
   function closeAdminView() {
@@ -6080,15 +6126,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.projectsBackBtn.addEventListener('click', closeProjectsView);
     els.projectsAddBtn.addEventListener('click', function () {
       if (!projectsOpenSup) return;
-      var current = (projectsDocsCache[projectsOpenSup] || []).slice();
-      // Newest project goes at the top of the list, not the bottom.
-      current.unshift({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-        job: '', startDate: '', contractor: '', contact: '', contactPhone: '', pm: '',
-        final: false, finalDate: ''
-      });
-      saveProjectsList(projectsOpenSup, current);
+      addProjectTo(projectsOpenSup);
     });
+    els.adminFuturePlumbingAddBtn.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_PLUMBING); });
+    els.adminFutureHvacAddBtn.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_HVAC); });
 
     els.timeOffBtn.addEventListener('click', function () { openTimeOffView('Plumbing'); });
     els.timeOffBtnHvac.addEventListener('click', function () { openTimeOffView('HVAC'); });
@@ -6186,6 +6227,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminBtn = q('adminBtn');
     els.adminOverlay = q('adminOverlay');
     els.adminBackBtn = q('adminBackBtn');
+    els.adminFuturePlumbingAddBtn = q('adminFuturePlumbingAddBtn');
+    els.adminFuturePlumbingList = q('adminFuturePlumbingList');
+    els.adminFutureHvacAddBtn = q('adminFutureHvacAddBtn');
+    els.adminFutureHvacList = q('adminFutureHvacList');
     els.combinedCalendarOverlay = q('combinedCalendarOverlay');
     els.combinedCalendarBackBtn = q('combinedCalendarBackBtn');
     els.combinedCalendarPrevBtn = q('combinedCalendarPrevBtn');
