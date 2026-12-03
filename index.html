@@ -1880,7 +1880,13 @@
   .admin-future-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .admin-future-head h3 { margin: 0; font-size: var(--text-base); color: var(--color-ink); }
   .projects-list.admin-future-list { padding: 8px 0 0; max-width: none; }
-  .admin-tab-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  /* T&M Tickets and Time-Off Requests sit side by side (stacked on narrow screens);
+     their Plumbing/HVAC buttons stay two across and compact. */
+  .admin-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .admin-pair > .admin-section { min-width: 0; }
+  @media (max-width: 640px) { .admin-pair { grid-template-columns: 1fr; gap: 0; } }
+  .admin-grid.admin-grid-tabs { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .admin-tab-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 10px 12px; min-width: 0; }
   .admin-tab-btn:hover, .admin-tab-btn:focus-visible { border-color: var(--color-ink-muted); }
   .admin-tab-title { font-weight: 700; font-size: var(--text-base); }
   .admin-tab-sub { font-size: var(--text-xs); color: var(--color-ink-muted); }
@@ -2594,20 +2600,22 @@
     </div>
   </div>
   <div class="admin-page">
+    <div class="admin-pair">
     <section class="admin-section" aria-label="T&amp;M tickets">
       <span class="tm-ticket-section-label">T&amp;M Tickets</span>
-      <div class="admin-grid">
-        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open T&amp;M tickets</span></button>
-        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open T&amp;M tickets</span></button>
+      <div class="admin-grid admin-grid-tabs">
+        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open tickets</span></button>
+        <button type="button" class="admin-tab-btn" data-kind="tm" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open tickets</span></button>
       </div>
     </section>
     <section class="admin-section" aria-label="Time-off requests">
       <span class="tm-ticket-section-label">Time-Off Requests</span>
-      <div class="admin-grid">
-        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open time-off requests</span></button>
-        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open time-off requests</span></button>
+      <div class="admin-grid admin-grid-tabs">
+        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open requests</span></button>
+        <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open requests</span></button>
       </div>
     </section>
+    </div>
     <section class="admin-section" aria-label="Future projects not yet assigned">
       <span class="tm-ticket-section-label">Future Projects (not yet assigned)</span>
       <div class="admin-future-block">
