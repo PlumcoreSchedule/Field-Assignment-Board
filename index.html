@@ -1876,20 +1876,12 @@
   .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
   @media (max-width: 600px) { .admin-grid { grid-template-columns: 1fr; } }
   .admin-card { background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-  .admin-future-block { margin-top: 16px; }
-  .admin-future-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .admin-future-head h3 { margin: 0; font-size: var(--text-base); color: var(--color-ink); }
-  .projects-list.admin-future-list { padding: 8px 0 0; max-width: none; }
-  /* Admin page layout (2026-12-03): Future Projects is the main area on the left; the small
-     T&M Tickets and Time-Off Requests "Log" buttons sit in a narrow column on the right.
-     On narrow screens everything stacks (Future Projects first). */
-  .admin-layout { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 20px; align-items: start; }
-  .admin-main, .admin-side { min-width: 0; }
-  @media (max-width: 760px) {
-    .admin-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .admin-side { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  }
-  @media (max-width: 480px) { .admin-side { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+  /* Admin page (2026-12-03): three equal small panels in a row, far left first:
+     Projects, T&M Tickets, Time-Off Requests. Each has Plumbing / HVAC buttons.
+     Wraps to one column on phones. */
+  .admin-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 270px)); gap: 20px; justify-content: start; align-items: start; }
+  @media (max-width: 880px) { .admin-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
+  @media (max-width: 600px) { .admin-panels { grid-template-columns: minmax(0, 1fr); gap: 0; } }
   /* Green band with the same gold outline as the Plumbing / HVAC Field Ops bands (no sweeping glint here). */
   .admin-band {
     border: 2px solid transparent;
@@ -1901,10 +1893,7 @@
       linear-gradient(115deg, #7a5a12 0%, #d4af37 9%, #f9e27d 19%, #b8860b 31%, #e9c85a 43%, #fff6c4 51%, #c9a227 60%, #8a6414 73%, #e8c75a 86%, #a67c00 100%) border-box;
   }
   .admin-band .brand-mark { font-size: 0.95rem; font-weight: 700; }
-  .admin-band-main { padding: 14px 16px; }
-  .admin-band-main .brand-mark { font-size: 1.15rem; }
   .admin-section > .admin-grid { margin-top: 10px; }
-  .admin-rule { height: 3px; border-radius: 2px; margin-top: 6px; background: linear-gradient(115deg, #7a5a12 0%, #d4af37 9%, #f9e27d 19%, #b8860b 31%, #e9c85a 43%, #fff6c4 51%, #c9a227 60%, #8a6414 73%, #e8c75a 86%, #a67c00 100%); }
   .admin-grid.admin-grid-tabs { grid-template-columns: 1fr 1fr; gap: 8px; }
   .admin-tab-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; box-sizing: border-box; text-align: left; font: inherit; cursor: pointer; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 10px; padding: 10px 12px; min-width: 0; }
   .admin-tab-btn:hover, .admin-tab-btn:focus-visible { border-color: var(--color-ink-muted); }
@@ -2620,23 +2609,14 @@
     </div>
   </div>
   <div class="admin-page">
-    <div class="admin-layout">
-    <div class="admin-main">
-    <section class="admin-section" aria-label="Future projects not yet assigned">
-      <div class="admin-band admin-band-main"><span class="brand-mark">Future Projects (not yet assigned)</span></div>
-      <div class="admin-future-block">
-        <div class="admin-future-head"><h3>Plumbing</h3><button type="button" id="adminFuturePlumbingAddBtn" class="btn btn-sm btn-primary">Add project</button></div>
-        <div class="admin-rule"></div>
-        <div class="projects-list admin-future-list" id="adminFuturePlumbingList"></div>
-      </div>
-      <div class="admin-future-block">
-        <div class="admin-future-head"><h3>HVAC</h3><button type="button" id="adminFutureHvacAddBtn" class="btn btn-sm btn-primary">Add project</button></div>
-        <div class="admin-rule"></div>
-        <div class="projects-list admin-future-list" id="adminFutureHvacList"></div>
+    <div class="admin-panels">
+    <section class="admin-section" aria-label="Projects">
+      <div class="admin-band"><span class="brand-mark">Projects</span></div>
+      <div class="admin-grid admin-grid-tabs">
+        <button type="button" class="admin-tab-btn" data-kind="projects" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Open</span></button>
+        <button type="button" class="admin-tab-btn" data-kind="projects" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open</span></button>
       </div>
     </section>
-    </div>
-    <div class="admin-side">
     <section class="admin-section" aria-label="T&amp;M tickets">
       <div class="admin-band"><span class="brand-mark">T&amp;M Tickets</span></div>
       <div class="admin-grid admin-grid-tabs">
@@ -2652,8 +2632,23 @@
       </div>
     </section>
     </div>
+  </div>
+</div>
+
+<div id="adminProjectsOverlay" class="calendar-overlay" hidden>
+  <div class="calendar-overlay-header">
+    <img src="logo.png" alt="Plumcore logo" class="brand-logo topbar-center-logo" />
+    <button type="button" id="adminProjectsBackBtn" class="calendar-back-btn">‹ Back to Admin</button>
+    <span class="calendar-person-name" id="adminProjectsTitle"></span>
+    <div class="datetime-bar datetime-bar-compact overlay-header-datetime">
+      <span class="datetime-date"></span>
+      <span class="datetime-clock"></span>
     </div>
   </div>
+  <div class="projects-toolbar">
+    <button type="button" id="adminProjectsAddBtn" class="btn btn-sm btn-primary">Add project</button>
+  </div>
+  <div class="projects-list" id="adminProjectsList"></div>
 </div>
 
 <div id="adminListOverlay" class="calendar-overlay" hidden>
@@ -4964,22 +4959,41 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminBtn.hidden = !isAdminUser;
     if (adminOpen && !isAdminUser) closeAdminView();
     if (adminListOpen && !isAdminUser) closeAdminList();
-    if (adminOpen) renderAdminFutureProjects();
+    if (adminProjectsOpen && !isAdminUser) closeAdminProjects();
+    if (adminProjectsOpen) renderAdminProjects();
   }
 
-  // Future (not yet assigned) projects: two lists, stored like a foreman's
-  // project list (projects/futureplumbing and projects/futurehvac).
+  // Admin "Projects": two lists (Plumbing, HVAC) for projects not yet given to a
+  // foreman, stored like a foreman's project list (projects/futureplumbing and
+  // projects/futurehvac). Each opens on its own page with the same table as a
+  // foreman's Projects page.
   var ADMIN_FUTURE_PLUMBING = 'futurePlumbing';
   var ADMIN_FUTURE_HVAC = 'futureHvac';
+  var adminProjectsOpen = false;
+  var adminProjectsKey = '';
 
-  function renderAdminFutureProjects() {
+  function openAdminProjects(division) {
+    if (!isAdminUser) return;
+    adminProjectsOpen = true;
+    adminProjectsKey = (division === 'HVAC') ? ADMIN_FUTURE_HVAC : ADMIN_FUTURE_PLUMBING;
+    ensureProjectsSub(adminProjectsKey);
+    els.adminProjectsTitle.textContent = (division === 'HVAC' ? 'HVAC' : 'Plumbing') + ' — Projects';
+    els.adminProjectsOverlay.hidden = false;
+    els.adminProjectsOverlay.scrollTop = 0;
+    renderAdminProjects();
+  }
+
+  function closeAdminProjects() {
+    adminProjectsOpen = false;
+    els.adminProjectsOverlay.hidden = true;
+  }
+
+  function renderAdminProjects() {
+    if (!adminProjectsOpen) return;
     var disableControls = dbUnavailable || !canEdit;
-    els.adminFuturePlumbingAddBtn.disabled = disableControls;
-    els.adminFutureHvacAddBtn.disabled = disableControls;
-    [[ADMIN_FUTURE_PLUMBING, els.adminFuturePlumbingList], [ADMIN_FUTURE_HVAC, els.adminFutureHvacList]].forEach(function (pair) {
-      pair[1].innerHTML = '';
-      pair[1].appendChild(buildProjectsTable(pair[0], disableControls));
-    });
+    els.adminProjectsAddBtn.disabled = disableControls;
+    els.adminProjectsList.innerHTML = '';
+    els.adminProjectsList.appendChild(buildProjectsTable(adminProjectsKey, disableControls));
   }
 
   // ---- Admin lists: T&M tickets and time-off requests, one list per division ----
@@ -5138,15 +5152,13 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   function openAdminView() {
     if (!isAdminUser) return;
     adminOpen = true;
-    ensureProjectsSub(ADMIN_FUTURE_PLUMBING);
-    ensureProjectsSub(ADMIN_FUTURE_HVAC);
     els.adminOverlay.hidden = false;
     els.adminOverlay.scrollTop = 0;
-    renderAdminFutureProjects();
   }
 
   function closeAdminView() {
     closeAdminList();
+    closeAdminProjects();
     adminOpen = false;
     els.adminOverlay.hidden = true;
   }
@@ -6347,7 +6359,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminListBackBtn.addEventListener('click', closeAdminList);
     els.adminListRefreshBtn.addEventListener('click', loadAdminList);
     Array.prototype.forEach.call(document.querySelectorAll('.admin-tab-btn'), function (btn) {
-      btn.addEventListener('click', function () { openAdminList(btn.getAttribute('data-kind'), btn.getAttribute('data-division')); });
+      btn.addEventListener('click', function () {
+        if (btn.getAttribute('data-kind') === 'projects') { openAdminProjects(btn.getAttribute('data-division')); return; }
+        openAdminList(btn.getAttribute('data-kind'), btn.getAttribute('data-division'));
+      });
     });
     els.combinedCalendarBackBtn.addEventListener('click', closeCombinedCalendarView);
     els.combinedCalendarPrevBtn.addEventListener('click', function () { shiftCombinedCalendarMonth(-1); });
@@ -6377,8 +6392,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       if (!projectsOpenSup) return;
       addProjectTo(projectsOpenSup);
     });
-    els.adminFuturePlumbingAddBtn.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_PLUMBING); });
-    els.adminFutureHvacAddBtn.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_HVAC); });
+    els.adminProjectsAddBtn.addEventListener('click', function () { addProjectTo(adminProjectsKey); });
+    els.adminProjectsBackBtn.addEventListener('click', closeAdminProjects);
 
     els.timeOffBtn.addEventListener('click', function () { openTimeOffView('Plumbing'); });
     els.timeOffBtnHvac.addEventListener('click', function () { openTimeOffView('HVAC'); });
@@ -6481,10 +6496,11 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminListRefreshBtn = q('adminListRefreshBtn');
     els.adminListTitle = q('adminListTitle');
     els.adminListBody = q('adminListBody');
-    els.adminFuturePlumbingAddBtn = q('adminFuturePlumbingAddBtn');
-    els.adminFuturePlumbingList = q('adminFuturePlumbingList');
-    els.adminFutureHvacAddBtn = q('adminFutureHvacAddBtn');
-    els.adminFutureHvacList = q('adminFutureHvacList');
+    els.adminProjectsOverlay = q('adminProjectsOverlay');
+    els.adminProjectsBackBtn = q('adminProjectsBackBtn');
+    els.adminProjectsTitle = q('adminProjectsTitle');
+    els.adminProjectsAddBtn = q('adminProjectsAddBtn');
+    els.adminProjectsList = q('adminProjectsList');
     els.combinedCalendarOverlay = q('combinedCalendarOverlay');
     els.combinedCalendarBackBtn = q('combinedCalendarBackBtn');
     els.combinedCalendarPrevBtn = q('combinedCalendarPrevBtn');
