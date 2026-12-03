@@ -1871,7 +1871,7 @@
     .topbar .topbar-clock-group { position: absolute; top: 10px; right: 16px; flex: none; }
     .topbar .topbar-clock-group .datetime-bar { position: static; }
   }
-  .admin-page { max-width: 1400px; margin: 0; width: 100%; padding: 16px; box-sizing: border-box; }
+  .admin-page { max-width: none; margin: 0; width: 100%; padding: 16px; box-sizing: border-box; }
   .admin-section { margin-bottom: 22px; }
   .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
   @media (max-width: 600px) { .admin-grid { grid-template-columns: 1fr; } }
@@ -1879,9 +1879,18 @@
   /* Admin page (2026-12-03): three equal small panels in a row, far left first:
      Projects, T&M Tickets, Time-Off Requests. Each has Plumbing / HVAC buttons.
      Wraps to one column on phones. */
-  .admin-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 270px)); gap: 20px; justify-content: start; align-items: start; }
-  @media (max-width: 880px) { .admin-panels { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
-  @media (max-width: 600px) { .admin-panels { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+  .admin-panels { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; align-items: start; }
+  .admin-side { display: flex; gap: 20px; justify-content: flex-end; min-width: 0; }
+  .admin-side > .admin-section { width: 270px; min-width: 0; }
+  @media (max-width: 880px) {
+    .admin-panels { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; }
+    .admin-side { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .admin-side > .admin-section { width: auto; }
+  }
+  @media (max-width: 600px) {
+    .admin-panels { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .admin-side { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  }
   /* Green band with the same gold outline as the Plumbing / HVAC Field Ops bands (no sweeping glint here). */
   .admin-band {
     border: 2px solid transparent;
@@ -2617,6 +2626,7 @@
         <button type="button" class="admin-tab-btn" data-kind="projects" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Open</span></button>
       </div>
     </section>
+    <div class="admin-side">
     <section class="admin-section" aria-label="T&amp;M tickets">
       <div class="admin-band"><span class="brand-mark">T&amp;M Tickets</span></div>
       <div class="admin-grid admin-grid-tabs">
@@ -2631,6 +2641,7 @@
         <button type="button" class="admin-tab-btn" data-kind="timeoff" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Log</span></button>
       </div>
     </section>
+    </div>
     </div>
   </div>
 </div>
