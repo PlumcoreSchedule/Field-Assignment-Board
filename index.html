@@ -2633,8 +2633,8 @@
   </div>
   <div class="admin-page">
     <div class="admin-panels">
-    <section class="admin-section" aria-label="Projects">
-      <div class="admin-band"><span class="brand-mark">Projects</span></div>
+    <section class="admin-section" aria-label="Awarded projects">
+      <div class="admin-band"><span class="brand-mark">Awarded Projects</span></div>
       <div class="admin-grid admin-grid-tabs">
         <button type="button" class="admin-tab-btn" data-kind="projects" data-division="Plumbing"><span class="admin-tab-title">Plumbing</span><span class="admin-tab-sub">Log</span></button>
         <button type="button" class="admin-tab-btn" data-kind="projects" data-division="HVAC"><span class="admin-tab-title">HVAC</span><span class="admin-tab-sub">Log</span></button>
@@ -5002,7 +5002,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     adminProjectsOpen = true;
     adminProjectsKey = (division === 'HVAC') ? ADMIN_FUTURE_HVAC : ADMIN_FUTURE_PLUMBING;
     ensureProjectsSub(adminProjectsKey);
-    els.adminProjectsTitle.textContent = (division === 'HVAC' ? 'HVAC' : 'Plumbing') + ' — Projects';
+    els.adminProjectsTitle.textContent = (division === 'HVAC' ? 'HVAC' : 'Plumbing') + ' — Awarded Projects';
     els.adminProjectsOverlay.hidden = false;
     els.adminProjectsOverlay.scrollTop = 0;
     renderAdminProjects();
