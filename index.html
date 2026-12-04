@@ -1923,6 +1923,24 @@
   .admin-tab-title { font-weight: 700; font-size: var(--text-base); }
   .admin-tab-sub { font-size: var(--text-xs); color: var(--color-ink-muted); }
   #adminListOverlay .projects-toolbar { max-width: 900px; }
+  /* Awarded Projects table: one extra "Scope" button column before Remove. */
+  .projects-table.with-scope { min-width: 1152px; }
+  .projects-table.with-scope .project-table-head,
+  .projects-table.with-scope .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 190px 84px 84px; }
+  .project-scope-btn {
+    font-family: var(--font-body); font-size: var(--text-xs); font-weight: 600; cursor: pointer;
+    min-height: 34px; padding: 6px 10px; border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border-strong); background: var(--color-surface); color: var(--color-ink);
+  }
+  .project-scope-btn:hover { background: var(--color-accent-soft); color: var(--color-accent); }
+  .admin-scope-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .admin-scope-backdrop[hidden] { display: none; }
+  .admin-scope-dialog { width: 100%; max-width: 340px; box-sizing: border-box; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 12px; padding: 16px 18px; }
+  .admin-scope-dialog h3 { margin: 0 0 10px; font-size: var(--text-base); overflow-wrap: anywhere; }
+  .admin-scope-row { display: flex; align-items: center; gap: 12px; padding: 10px 2px; font-size: var(--text-base); cursor: pointer; border-bottom: 1px solid var(--color-border); }
+  .admin-scope-box { width: 22px; height: 22px; flex: none; margin: 0; accent-color: #1F9D4C; cursor: pointer; }
+  .admin-scope-box:disabled { cursor: not-allowed; }
+  .admin-scope-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
   .admin-list { max-width: 900px; margin: 0 auto; width: 100%; padding: 16px; box-sizing: border-box; }
   .admin-details { margin-top: 8px; font-size: var(--text-xs); color: var(--color-ink-muted); }
   .admin-details summary { cursor: pointer; font-weight: 600; color: var(--color-ink); }
@@ -2676,6 +2694,17 @@
   <div class="projects-list" id="adminProjectsList"></div>
 </div>
 
+<div id="adminScopeOverlay" class="admin-scope-backdrop" hidden>
+  <div class="admin-scope-dialog" role="dialog" aria-modal="true" aria-labelledby="adminScopeTitle">
+    <h3 id="adminScopeTitle">Scope</h3>
+    <label class="admin-scope-row"><input type="checkbox" class="admin-scope-box" data-scope="demo" /> <span>Demo</span></label>
+    <label class="admin-scope-row"><input type="checkbox" class="admin-scope-box" data-scope="underground" /> <span>Underground</span></label>
+    <label class="admin-scope-row"><input type="checkbox" class="admin-scope-box" data-scope="rough" /> <span>Rough</span></label>
+    <label class="admin-scope-row"><input type="checkbox" class="admin-scope-box" data-scope="setOut" /> <span>Set Out</span></label>
+    <div class="admin-scope-actions"><button type="button" id="adminScopeDoneBtn" class="btn btn-sm btn-primary">Done</button></div>
+  </div>
+</div>
+
 <div id="adminListOverlay" class="calendar-overlay" hidden>
   <div class="calendar-overlay-header">
     <img src="logo.png" alt="Plumcore logo" class="brand-logo topbar-center-logo" />
@@ -3081,7 +3110,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   function cloneProjectsList(items) {
     return (Array.isArray(items) ? items : []).map(function (it) {
       it = it || {};
-      return {
+      var out = {
         id: (typeof it.id === 'string' && it.id) ? it.id : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
         job: typeof it.job === 'string' ? it.job : '',
         startDate: typeof it.startDate === 'string' ? it.startDate : '',
@@ -3094,6 +3123,17 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         final: it.final === true,
         finalDate: typeof it.finalDate === 'string' ? it.finalDate : ''
       };
+      // Awarded Projects "Scope" check boxes (added 2026-12-04). Kept only when the
+      // project has them, so foremen's lists are written exactly as before.
+      if (it.scope && typeof it.scope === 'object') {
+        out.scope = {
+          demo: it.scope.demo === true,
+          underground: it.scope.underground === true,
+          rough: it.scope.rough === true,
+          setOut: it.scope.setOut === true
+        };
+      }
+      return out;
     });
   }
 
@@ -4787,7 +4827,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // (projects/<supKey> in Firestore). Shared by the foremen's Projects page
   // (renderProjectsOverlay) and the Admin page's Future Projects lists, so
   // both look and behave identically.
-  function buildProjectsTable(supKey, disableControls) {
+  function buildProjectsTable(supKey, disableControls, withScope) {
     // Shown latest Start Date first (see sortProjectsForDisplay). Every edit
     // below finds its project by id, never by position in this sorted view,
     // so what's displayed can never be mistaken for the stored order.
@@ -4811,11 +4851,14 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // scrollable on narrow screens rather than reflowing, so columns stay
     // aligned with the header like an actual spreadsheet.
     var table = document.createElement('div');
-    table.className = 'projects-table';
+    table.className = 'projects-table' + (withScope ? ' with-scope' : '');
 
     var head = document.createElement('div');
     head.className = 'project-table-head';
-    ['Job', 'Start Date', 'Contractor', 'Contact', 'Contact #', 'PM', 'Final/Date', ''].forEach(function (labelText) {
+    var headLabels = ['Job', 'Start Date', 'Contractor', 'Contact', 'Contact #', 'PM', 'Final/Date'];
+    if (withScope) headLabels.push('Scope');
+    headLabels.push('');
+    headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
       cell.textContent = labelText;
       head.appendChild(cell);
@@ -4873,6 +4916,15 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       finalCell.appendChild(finalBox);
       finalCell.appendChild(makeProjectField('finalDate', 'date'));
       row.appendChild(finalCell);
+
+      if (withScope) {
+        var scopeBtn = document.createElement('button');
+        scopeBtn.type = 'button';
+        scopeBtn.className = 'project-scope-btn';
+        scopeBtn.textContent = 'Scope';
+        scopeBtn.addEventListener('click', function () { openAdminScope(item.id); });
+        row.appendChild(scopeBtn);
+      }
 
       var removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -5009,8 +5061,64 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   }
 
   function closeAdminProjects() {
+    closeAdminScope();
     adminProjectsOpen = false;
     els.adminProjectsOverlay.hidden = true;
+  }
+
+  // Scope questionnaire for one awarded project: four check boxes (Demo, Underground,
+  // Rough, Set Out). Ticking a box only saves that box on the project; nothing else
+  // happens (no email, no status change). Stored as item.scope on the project.
+  var adminScopeProjectId = '';
+  var ADMIN_SCOPE_KEYS = ['demo', 'underground', 'rough', 'setOut'];
+
+  function findAdminScopeProject() {
+    var list = projectsDocsCache[adminProjectsKey] || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === adminScopeProjectId) return list[i];
+    }
+    return null;
+  }
+
+  function openAdminScope(projectId) {
+    adminScopeProjectId = projectId;
+    els.adminScopeOverlay.hidden = false;
+    renderAdminScope();
+    if (els.adminScopeBoxes[0]) els.adminScopeBoxes[0].focus();
+  }
+
+  function closeAdminScope() {
+    adminScopeProjectId = '';
+    els.adminScopeOverlay.hidden = true;
+  }
+
+  function renderAdminScope() {
+    var item = findAdminScopeProject();
+    if (!item) { closeAdminScope(); return; }
+    var disableControls = dbUnavailable || !canEdit;
+    els.adminScopeTitle.textContent = 'Scope — ' + (item.job || 'Untitled project');
+    for (var i = 0; i < ADMIN_SCOPE_KEYS.length; i++) {
+      els.adminScopeBoxes[i].checked = !!(item.scope && item.scope[ADMIN_SCOPE_KEYS[i]] === true);
+      els.adminScopeBoxes[i].disabled = disableControls;
+    }
+  }
+
+  function setAdminScopeBox(index) {
+    var key = ADMIN_SCOPE_KEYS[index];
+    var checked = els.adminScopeBoxes[index].checked;
+    var current = (projectsDocsCache[adminProjectsKey] || []).slice();
+    for (var i = 0; i < current.length; i++) {
+      if (current[i].id !== adminScopeProjectId) continue;
+      var updated = {};
+      Object.keys(current[i]).forEach(function (k) { updated[k] = current[i][k]; });
+      var scope = { demo: false, underground: false, rough: false, setOut: false };
+      if (current[i].scope) ADMIN_SCOPE_KEYS.forEach(function (k2) { scope[k2] = current[i].scope[k2] === true; });
+      scope[key] = checked;
+      updated.scope = scope;
+      current[i] = updated;
+      saveProjectsList(adminProjectsKey, current);
+      return;
+    }
   }
 
   function renderAdminProjects() {
@@ -5018,7 +5126,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     var disableControls = dbUnavailable || !canEdit;
     els.adminProjectsAddBtn.disabled = disableControls;
     els.adminProjectsList.innerHTML = '';
-    els.adminProjectsList.appendChild(buildProjectsTable(adminProjectsKey, disableControls));
+    els.adminProjectsList.appendChild(buildProjectsTable(adminProjectsKey, disableControls, true));
+    if (adminScopeProjectId) renderAdminScope();
   }
 
   // ---- Admin lists: T&M tickets and time-off requests, one list per division ----
@@ -6419,6 +6528,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
     els.adminProjectsAddBtn.addEventListener('click', function () { addProjectTo(adminProjectsKey); });
     els.adminProjectsBackBtn.addEventListener('click', closeAdminProjects);
+    els.adminScopeDoneBtn.addEventListener('click', closeAdminScope);
+    els.adminScopeOverlay.addEventListener('click', function (ev) { if (ev.target === els.adminScopeOverlay) closeAdminScope(); });
+    document.addEventListener('keydown', function (ev) { if ((ev.key === 'Escape' || ev.keyCode === 27) && adminScopeProjectId) closeAdminScope(); });
+    els.adminScopeBoxes.forEach(function (box, idx) { box.addEventListener('change', function () { setAdminScopeBox(idx); }); });
 
     els.timeOffBtn.addEventListener('click', function () { openTimeOffView('Plumbing'); });
     els.timeOffBtnHvac.addEventListener('click', function () { openTimeOffView('HVAC'); });
@@ -6526,6 +6639,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminProjectsTitle = q('adminProjectsTitle');
     els.adminProjectsAddBtn = q('adminProjectsAddBtn');
     els.adminProjectsList = q('adminProjectsList');
+    els.adminScopeOverlay = q('adminScopeOverlay');
+    els.adminScopeTitle = q('adminScopeTitle');
+    els.adminScopeDoneBtn = q('adminScopeDoneBtn');
+    els.adminScopeBoxes = Array.prototype.slice.call(document.querySelectorAll('.admin-scope-box'));
     els.combinedCalendarOverlay = q('combinedCalendarOverlay');
     els.combinedCalendarBackBtn = q('combinedCalendarBackBtn');
     els.combinedCalendarPrevBtn = q('combinedCalendarPrevBtn');
