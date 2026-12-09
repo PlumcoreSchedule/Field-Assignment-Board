@@ -4841,7 +4841,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         input.addEventListener('blur', function () {
           // Nothing to save if the box wasn't actually changed - avoids
           // rewriting the whole list (and re-sorting) on a plain click-through.
-          if (input.value === item[key]) return;
+          var stored = item[key];
+          var list = projectsDocsCache[supKey] || [];
+          for (var si = 0; si < list.length; si++) {
+            if (list[si].id === item.id) { stored = list[si][key]; break; }
+          }
+          if (input.value === stored) return;
           updateProjectById(item.id, function (updated) { updated[key] = input.value; });
         });
         return input;
@@ -4976,15 +4981,46 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       els.projectsToggle[supKey].disabled = dbUnavailable;
     });
     if (calendarOpenPerson) renderCalendarOverlay();
-    if (projectsOpenSup) renderProjectsOverlay();
+    if (projectsOpenSup) scheduleProjectsRender();
     if (combinedCalendarOpen) renderCombinedCalendarOverlay();
     if (tmTicketOpen) els.tmTicketViewLogBtn.hidden = !canEdit;
     els.adminBtn.hidden = !isAdminUser;
     if (adminOpen && !isAdminUser) closeAdminView();
     if (adminListOpen && !isAdminUser) closeAdminList();
     if (adminProjectsOpen && !isAdminUser) closeAdminProjects();
+    if (adminProjectsOpen) scheduleProjectsRender();
+  }
+
+  // Project tables (foremen's Projects pages and the Admin Awarded Projects lists) are
+  // redrawn whenever a project box is saved. A redraw replaces every box, so if it ran
+  // at the moment you click from one box into the next, the box you clicked disappeared
+  // and what you typed in it was lost. So: the redraw waits one beat (until the click
+  // has finished moving the cursor), and is skipped while the cursor is in a project box;
+  // it runs once the cursor leaves the boxes.
+  var projectsRenderTimer = null;
+  var projectsRenderPending = false;
+
+  function projectBoxFocused() {
+    var a = document.activeElement;
+    return !!(a && a.classList && a.classList.contains('project-cell-input'));
+  }
+
+  function runProjectsRender() {
+    projectsRenderTimer = null;
+    if (projectBoxFocused()) { projectsRenderPending = true; return; }
+    projectsRenderPending = false;
+    if (projectsOpenSup) renderProjectsOverlay();
     if (adminProjectsOpen) renderAdminProjects();
   }
+
+  function scheduleProjectsRender() {
+    if (projectsRenderTimer !== null) return;
+    projectsRenderTimer = setTimeout(runProjectsRender, 0);
+  }
+
+  document.addEventListener('focusout', function () {
+    if (projectsRenderPending) scheduleProjectsRender();
+  }, true);
 
   // Admin "Awarded Projects": two lists (Plumbing, HVAC), stored like a foreman's
   // project list (projects/futureplumbing and projects/futurehvac). Both show side
