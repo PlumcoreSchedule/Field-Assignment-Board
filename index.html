@@ -1870,15 +1870,15 @@
      Border is 2px, padding is 1px smaller, so the button keeps its exact size. */
   #adminBtn {
     --admin-fill: var(--color-surface);
-    border: 2px solid transparent;
-    padding: 7px 13px;
+    border: 1px solid transparent;
+    padding: 8px 14px;
     background:
       linear-gradient(var(--admin-fill), var(--admin-fill)) padding-box,
       linear-gradient(105deg, rgba(255, 238, 150, 0) 0%, rgba(255, 238, 150, 0) 45%, rgba(255, 238, 150, 0.95) 50%, rgba(255, 238, 150, 0) 55%, rgba(255, 238, 150, 0) 100%) 0% 0% / 300% 100% no-repeat border-box,
       linear-gradient(115deg, #7a5a12 0%, #d4af37 9%, #f9e27d 19%, #b8860b 31%, #e9c85a 43%, #fff6c4 51%, #c9a227 60%, #8a6414 73%, #e8c75a 86%, #a67c00 100%) border-box;
   }
   #adminBtn:hover:not(:disabled) { --admin-fill: var(--color-accent-soft); }
-  @media (max-width: 720px) { #adminBtn { padding: 5px 9px; } }
+  @media (max-width: 720px) { #adminBtn { padding: 6px 10px; } }
   @media (max-width: 720px) {
     /* Phones: the date/time box is pinned to the header's top-right corner, so
        the group is pinned there instead and the box sits inside it. */
@@ -1908,9 +1908,9 @@
   }
   /* Green band with the same gold outline as the Plumbing / HVAC Field Ops bands (no sweeping glint here). */
   .admin-band {
-    border: 2px solid transparent;
+    border: 1px solid transparent;
     border-radius: 6px;
-    padding: 9px 14px;
+    padding: 10px 15px;
     box-sizing: border-box;
     background:
       linear-gradient(var(--color-panel-green), var(--color-panel-green)) padding-box,
