@@ -1932,8 +1932,8 @@
     .calendar-overlay-header .admin-header-tabs { grid-column: 1 / -1; grid-row: 3; justify-self: end; margin-left: 0; }
   }
   /* Logs shown under the tabs: Plumbing on the left half, HVAC on the right half. */
-  .admin-panels { margin-bottom: 16px; }
-  .admin-panels > .admin-awarded-tab { width: 100%; text-align: left; }
+  .admin-panels { display: flex; justify-content: center; margin-bottom: 16px; }
+  .admin-panels > .admin-awarded-tab { width: auto; max-width: 100%; text-align: center; }
   .admin-logs-headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; }
   .admin-logs-headrow .admin-logs-head { padding-bottom: 0; }
   .admin-proj-list { width: 100%; overflow-x: auto; }
