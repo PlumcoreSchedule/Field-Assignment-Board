@@ -2252,6 +2252,7 @@
     </div>
     <div class="authgate-toggles">
       <button type="button" id="authFirstTimeToggle" class="authgate-mode-toggle authgate-field" hidden>First time? Create your password instead</button>
+      <button type="button" id="authForgotToggle" class="authgate-mode-toggle authgate-field" hidden>Forgot my password?</button>
       <button type="button" id="authModeToggle" class="authgate-mode-toggle">Admin? Sign in with a password instead</button>
     </div>
   </form>
@@ -2773,7 +2774,7 @@
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField, collection, addDoc, query, orderBy, limit, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-import { getAuth, onAuthStateChanged, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+import { getAuth, onAuthStateChanged, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // ---------------------------------------------------------------
 // FIREBASE SETUP — replace the placeholder strings below with your
@@ -3345,12 +3346,15 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.authEmailInput.disabled = busy;
     els.authPasswordInput.disabled = busy;
     els.authSendBtn.disabled = busy;
+    els.authForgotToggle.disabled = busy;
   }
 
   function renderGateMode() {
     var isAdminMode = authGateMode === 'admin';
     els.authPasswordInput.hidden = !isAdminMode;
     els.authFirstTimeToggle.hidden = !isAdminMode;
+    // "Forgot my password?" is only for admins signing in with a password (not while creating one).
+    els.authForgotToggle.hidden = !(isAdminMode && !authAdminFirstTime);
     if (isAdminMode) {
       els.authGateSub.textContent = 'Admin sign-in. Enter your @plumcore.com email and password.';
       els.authModeToggle.textContent = 'Not an admin? Use email link instead';
@@ -3376,6 +3380,34 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   function onAuthFirstTimeToggle() {
     authAdminFirstTime = !authAdminFirstTime;
     renderGateMode();
+  }
+
+  // Admin forgot their password: Firebase emails them a reset link (they choose the new password on
+  // the page it opens). Nothing here ever sees or stores a password.
+  function onAuthForgotPassword() {
+    var email = (els.authEmailInput.value || '').trim();
+    if (!PLUMCORE_EMAIL_RE.test(email)) {
+      setGateMessage('Type your @plumcore.com email above first, then tap "Forgot my password?"', true);
+      return;
+    }
+    setGateBusy(true);
+    setGateMessage('Sending your password reset email…', false);
+    sendPasswordResetEmail(firebaseAuth, email, {
+      url: window.location.origin + window.location.pathname
+    }).then(function () {
+      setGateBusy(false);
+      setGateMessage('Password reset email sent to ' + email + '. Open the link in it to choose a new password, then sign in here. Check your spam folder if you don\'t see it.', false);
+    }).catch(function (err) {
+      setGateBusy(false);
+      var code = err && err.code;
+      if (code === 'auth/user-not-found') {
+        setGateMessage('No admin account yet for that email. Use "First time? Create your password instead."', true);
+      } else if (code === 'auth/too-many-requests') {
+        setGateMessage('Too many tries. Wait a few minutes and try again.', true);
+      } else {
+        setGateMessage("Couldn't send the reset email. Try again in a moment.", true);
+      }
+    });
   }
 
   function submitAdminSignIn(email, password) {
@@ -6925,10 +6957,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.authGateMsg = q('authGateMsg');
     els.authModeToggle = q('authModeToggle');
     els.authFirstTimeToggle = q('authFirstTimeToggle');
+    els.authForgotToggle = q('authForgotToggle');
     els.authSignedInAs = q('authSignedInAs');
     els.authGateForm.addEventListener('submit', onAuthGateSubmit);
     els.authModeToggle.addEventListener('click', onAuthModeToggle);
     els.authFirstTimeToggle.addEventListener('click', onAuthFirstTimeToggle);
+    els.authForgotToggle.addEventListener('click', onAuthForgotPassword);
     els.authSignedInAs.addEventListener('click', function () {
       signOut(firebaseAuth);
     });
