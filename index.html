@@ -2686,7 +2686,7 @@
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField, collection, addDoc, query, orderBy, limit, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 import { getAuth, onAuthStateChanged, isSignInWithEmailLink, sendSignInLinkToEmail, signInWithEmailLink, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
 
 // ---------------------------------------------------------------
@@ -3124,7 +3124,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     authReady.then(function () {
       var ref = doc(dbHandle, 'projects', slugify(supKey));
       projectsSubs[supKey] = onSnapshot(ref, function (snap) {
-        projectsDocsCache[supKey] = snap.exists() ? cloneProjectsList(snap.data().items) : [];
+        // While one of our own changes is still being saved, an incoming copy can be older
+        // than what is on screen - ignore it; the finished save puts the newest copy in.
+        if (!projectsPending[supKey]) projectsDocsCache[supKey] = snap.exists() ? cloneProjectsList(snap.data().items) : [];
         if (projectsReadyResolvers[supKey]) { projectsReadyResolvers[supKey](); projectsReadyResolvers[supKey] = null; }
         render();
       }, function () {
@@ -3135,30 +3137,63 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
   }
 
-  function saveProjectsList(supKey, items) {
+  // How many of our own project changes are still waiting to be saved, per list.
+  var projectsPending = {};
+
+  // Saves one change to a project list. `mutate` takes a list and returns the changed
+  // list (it must work on whatever list it is handed). The change is shown on screen
+  // right away, then saved by re-reading the newest saved list, applying the same
+  // change to it, and writing it back in one step (a Firestore transaction) - so it
+  // can never be built on an older copy and wipe out someone's recent edit.
+  function changeProjectsList(supKey, mutate) {
     var readyPromise = projectsReadyPromises[supKey];
     if (!dbHandle || !readyPromise) return;
-    var cleaned = cloneProjectsList(items);
     readyPromise.then(function () {
       var ref = doc(dbHandle, 'projects', slugify(supKey));
-      projectsDocsCache[supKey] = cleaned;
+      projectsDocsCache[supKey] = cloneProjectsList(mutate(cloneProjectsList(projectsDocsCache[supKey])));
+      projectsPending[supKey] = (projectsPending[supKey] || 0) + 1;
       lastWriteError = '';
       render();
       enqueueWrite(function () {
-        return setDoc(ref, { items: cleaned }, { merge: true }).catch(function (err) { handleProjectsWriteError(err); });
+        return runTransaction(dbHandle, function (tx) {
+          return tx.get(ref).then(function (snap) {
+            var latest = snap.exists() ? cloneProjectsList(snap.data().items) : [];
+            var next = cloneProjectsList(mutate(latest));
+            tx.set(ref, { items: next }, { merge: true });
+            return next;
+          });
+        }).then(function (next) {
+          projectsPending[supKey] = Math.max(0, (projectsPending[supKey] || 1) - 1);
+          if (!projectsPending[supKey]) projectsDocsCache[supKey] = next;
+          render();
+        }).catch(function (err) {
+          projectsPending[supKey] = Math.max(0, (projectsPending[supKey] || 1) - 1);
+          handleProjectsWriteError(err);
+          if (!projectsPending[supKey]) {
+            // Not saved: put the screen back to what is really saved.
+            getDoc(ref).then(function (snap) {
+              projectsDocsCache[supKey] = snap.exists() ? cloneProjectsList(snap.data().items) : [];
+              render();
+            }).catch(function () {});
+          }
+        });
       });
     });
   }
 
   // Adds a blank project at the top of a project list (newest first).
   function addProjectTo(supKey) {
-    var current = (projectsDocsCache[supKey] || []).slice();
-    current.unshift({
+    var newItem = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       job: '', startDate: '', contractor: '', contact: '', contactPhone: '', pm: '',
       final: false, finalDate: ''
+    };
+    changeProjectsList(supKey, function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === newItem.id) return list;
+      }
+      return [newItem].concat(list);
     });
-    saveProjectsList(supKey, current);
   }
 
   function handleProjectsWriteError(err) {
@@ -4787,17 +4822,17 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // so what's displayed can never be mistaken for the stored order.
     var items = sortProjectsForDisplay(projectsDocsCache[supKey] || []);
 
+    // Changes one project (found by id in the newest saved list, never by screen position).
     function updateProjectById(id, mutate) {
-      var current = (projectsDocsCache[supKey] || []).slice();
-      for (var i = 0; i < current.length; i++) {
-        if (current[i].id !== id) continue;
-        var updated = {};
-        Object.keys(current[i]).forEach(function (k) { updated[k] = current[i][k]; });
-        mutate(updated);
-        current[i] = updated;
-        saveProjectsList(supKey, current);
-        return;
-      }
+      changeProjectsList(supKey, function (list) {
+        return list.map(function (it) {
+          if (it.id !== id) return it;
+          var updated = {};
+          Object.keys(it).forEach(function (k) { updated[k] = it[k]; });
+          mutate(updated);
+          return updated;
+        });
+      });
     }
 
     // Rendered as a real spreadsheet-style table: one header row with the
@@ -4847,7 +4882,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
             if (list[si].id === item.id) { stored = list[si][key]; break; }
           }
           if (input.value === stored) return;
-          updateProjectById(item.id, function (updated) { updated[key] = input.value; });
+          var newValue = input.value;
+          updateProjectById(item.id, function (updated) { updated[key] = newValue; });
         });
         return input;
       }
@@ -4871,7 +4907,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       finalBox.disabled = disableControls;
       finalBox.setAttribute('aria-label', 'Final');
       finalBox.addEventListener('change', function () {
-        updateProjectById(item.id, function (updated) { updated.final = finalBox.checked; });
+        var newFinal = finalBox.checked;
+        updateProjectById(item.id, function (updated) { updated.final = newFinal; });
       });
       finalCell.appendChild(finalBox);
       finalCell.appendChild(makeProjectField('finalDate', 'date'));
@@ -4883,11 +4920,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       removeBtn.textContent = 'Remove';
       removeBtn.disabled = disableControls;
       removeBtn.addEventListener('click', function () {
-        var current = (projectsDocsCache[supKey] || []).slice();
-        for (var i = 0; i < current.length; i++) {
-          if (current[i].id === item.id) { current.splice(i, 1); break; }
-        }
-        saveProjectsList(supKey, current);
+        changeProjectsList(supKey, function (list) {
+          return list.filter(function (it) { return it.id !== item.id; });
+        });
       });
       row.appendChild(removeBtn);
 
