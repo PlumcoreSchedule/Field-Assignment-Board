@@ -5254,7 +5254,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     var disableControls = dbUnavailable || !canEdit;
     els.adminLookAheadAdd.disabled = disableControls;
     els.adminLookAheadList.innerHTML = '';
-    els.adminLookAheadList.appendChild(buildProjectsTable(ADMIN_LOOKAHEAD_58, disableControls, true, true));
+    els.adminLookAheadList.appendChild(buildProjectsTable(ADMIN_LOOKAHEAD_58, disableControls, true, false));
   }
 
   function toggleLookAhead() {
