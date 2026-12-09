@@ -3212,6 +3212,30 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     return indexed.map(function (x) { return x.item; });
   }
 
+  // "5/8 Look Ahead" order: soonest upcoming date at the top. Rows with no date yet stay at the very
+  // top (so a row you just added doesn't jump away before you type its date), then today and later
+  // dates soonest first, then dates already past (most recent first) at the bottom. Display only;
+  // the stored list is never re-ordered by it.
+  function sortLookAheadForDisplay(items) {
+    var isoRe = /^\d{4}-\d{2}-\d{2}$/;
+    var today = dateKey(new Date());
+    var indexed = items.map(function (it, i) { return { item: it, i: i }; });
+    function group(x) {
+      var d = x.item.startDate;
+      if (!isoRe.test(d)) return 0;
+      return d >= today ? 1 : 2;
+    }
+    indexed.sort(function (a, b) {
+      var ga = group(a), gb = group(b);
+      if (ga !== gb) return ga - gb;
+      var ad = a.item.startDate, bd = b.item.startDate;
+      if (ad !== bd && ga === 1) return ad < bd ? -1 : 1;
+      if (ad !== bd && ga === 2) return ad < bd ? 1 : -1;
+      return a.i - b.i;
+    });
+    return indexed.map(function (x) { return x.item; });
+  }
+
   var projectsDocsCache = {};
   var projectsSubs = {};
   var projectsReadyResolvers = {};
@@ -4955,7 +4979,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // Shown latest Start Date first (see sortProjectsForDisplay). Every edit
     // below finds its project by id, never by position in this sorted view,
     // so what's displayed can never be mistaken for the stored order.
-    var items = sortProjectsForDisplay(projectsDocsCache[supKey] || []);
+    var items = (supKey === ADMIN_LOOKAHEAD_58)
+      ? sortLookAheadForDisplay(projectsDocsCache[supKey] || [])
+      : sortProjectsForDisplay(projectsDocsCache[supKey] || []);
 
     // Changes one project (found by id in the newest saved list, never by screen position).
     function updateProjectById(id, mutate) {
