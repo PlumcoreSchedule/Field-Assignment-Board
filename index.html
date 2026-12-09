@@ -1937,15 +1937,54 @@
   .admin-logs-headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; }
   .admin-logs-headrow .admin-logs-head { padding-bottom: 0; }
   .admin-proj-list { width: 100%; overflow-x: auto; }
-  .admin-proj-list .projects-table.no-final { min-width: 720px; }
+  /* Half-screen Awarded lists: tighter columns so the Assign and Remove buttons stay in view on a laptop. */
+  .admin-proj-list .projects-table.no-final { min-width: 660px; }
+  .admin-proj-list .projects-table.no-final .project-table-head,
+  .admin-proj-list .projects-table.no-final .project-row { grid-template-columns: 1.6fr 112px 1.1fr 1fr 1fr 0.9fr 62px 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
   .admin-logs-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
   .admin-logs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
   .admin-logs-head { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-accent); padding: 0 2px 8px; }
   @media (max-width: 600px) { .admin-logs-cols { grid-template-columns: minmax(0, 1fr); } }
   /* Awarded Projects table: no Final/Date column. */
-  .projects-table.no-final { min-width: 830px; }
+  .projects-table.no-final { min-width: 920px; }
   .projects-table.no-final .project-table-head,
-  .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 84px; }
+  .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 70px 84px; }
+  /* Awarded job that has been assigned: the whole row turns green (same greens as a Final project). */
+  .project-row.is-assigned,
+  .project-row.is-assigned:nth-child(even) { background: #CFF3DA; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .project-row.is-assigned,
+    :root:not([data-theme="light"]) .project-row.is-assigned:nth-child(even) { background: #163B24; }
+  }
+  :root[data-theme="dark"] .project-row.is-assigned,
+  :root[data-theme="dark"] .project-row.is-assigned:nth-child(even) { background: #163B24; }
+  .project-assign-btn {
+    font-family: var(--font-body);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    min-height: 30px;
+    border: 1px solid var(--color-border-strong);
+    background: var(--color-surface);
+    color: var(--color-accent);
+    cursor: pointer;
+  }
+  .project-assign-btn:hover:not(:disabled) { background: var(--color-accent-soft); }
+  .project-assign-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  /* Assign pop-up */
+  .assign-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+  .assign-overlay[hidden] { display: none; }
+  .assign-panel { background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-border-strong); border-radius: 12px; padding: 18px; width: 100%; max-width: 440px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+  .assign-title { font-size: var(--text-lg); font-weight: 700; }
+  .assign-job { font-size: var(--text-sm); color: var(--color-ink-muted); }
+  .assign-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .assign-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .assign-panel select, .assign-panel input[type="date"] { font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-ink); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 6px 8px; min-height: 36px; width: 100%; box-sizing: border-box; }
+  .assign-hint { font-size: var(--text-xs); color: var(--color-ink-muted); }
+  .assign-msg { font-size: var(--text-sm); white-space: pre-wrap; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 8px 10px; background: var(--color-surface-alt); }
+  .assign-msg[hidden] { display: none; }
+  .assign-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .admin-list-col { width: 100%; box-sizing: border-box; }
   .admin-details { margin-top: 8px; font-size: var(--text-xs); color: var(--color-ink-muted); }
   .admin-details summary { cursor: pointer; font-weight: 600; color: var(--color-ink); }
@@ -2684,6 +2723,28 @@
   </div>
 </div>
 
+<div id="assignOverlay" class="assign-overlay" hidden>
+  <div class="assign-panel" role="dialog" aria-modal="true" aria-labelledby="assignTitle">
+    <div class="assign-title" id="assignTitle">Assign job</div>
+    <div class="assign-job" id="assignJobLine"></div>
+    <label class="assign-field"><span class="calendar-field-label">Assign to</span><select id="assignWho"></select></label>
+    <div id="assignSchedWrap">
+      <div class="assign-dates">
+        <label class="assign-field"><span class="calendar-field-label">Start date</span><input type="date" id="assignStart" /></label>
+        <label class="assign-field"><span class="calendar-field-label">End date</span><input type="date" id="assignEnd" /></label>
+      </div>
+      <div class="assign-hint">Every weekday from the start date through the end date. Saturdays and Sundays are skipped.</div>
+      <div class="calendar-color-row" id="assignColorRow" style="margin-top:10px;"><span class="calendar-color-row-label">Color</span></div>
+    </div>
+    <div class="assign-hint" id="assignNote"></div>
+    <div class="assign-msg" id="assignMsg" hidden></div>
+    <div class="assign-actions">
+      <button type="button" id="assignCancelBtn" class="btn btn-sm">Cancel</button>
+      <button type="button" id="assignGoBtn" class="btn btn-sm btn-primary">Assign</button>
+    </div>
+  </div>
+</div>
+
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, deleteField, collection, addDoc, query, orderBy, limit, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -3086,7 +3147,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         // "Final/Date" column (added 2026-10-08). Both default safely for
         // every project saved before this existed.
         final: it.final === true,
-        finalDate: typeof it.finalDate === 'string' ? it.finalDate : ''
+        finalDate: typeof it.finalDate === 'string' ? it.finalDate : '',
+        // Awarded jobs only: who it has been assigned to (shown as a green row).
+        assignedTo: typeof it.assignedTo === 'string' ? it.assignedTo.slice(0, 200) : ''
       };
     });
   }
@@ -3147,14 +3210,14 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // can never be built on an older copy and wipe out someone's recent edit.
   function changeProjectsList(supKey, mutate) {
     var readyPromise = projectsReadyPromises[supKey];
-    if (!dbHandle || !readyPromise) return;
-    readyPromise.then(function () {
+    if (!dbHandle || !readyPromise) return Promise.resolve(false);
+    return readyPromise.then(function () {
       var ref = doc(dbHandle, 'projects', slugify(supKey));
       projectsDocsCache[supKey] = cloneProjectsList(mutate(cloneProjectsList(projectsDocsCache[supKey])));
       projectsPending[supKey] = (projectsPending[supKey] || 0) + 1;
       lastWriteError = '';
       render();
-      enqueueWrite(function () {
+      return enqueueWrite(function () {
         return runTransaction(dbHandle, function (tx) {
           return tx.get(ref).then(function (snap) {
             var latest = snap.exists() ? cloneProjectsList(snap.data().items) : [];
@@ -3166,6 +3229,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
           projectsPending[supKey] = Math.max(0, (projectsPending[supKey] || 1) - 1);
           if (!projectsPending[supKey]) projectsDocsCache[supKey] = next;
           render();
+          return true;
         }).catch(function (err) {
           projectsPending[supKey] = Math.max(0, (projectsPending[supKey] || 1) - 1);
           handleProjectsWriteError(err);
@@ -3176,6 +3240,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
               render();
             }).catch(function () {});
           }
+          return false;
         });
       });
     });
@@ -3186,7 +3251,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     var newItem = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
       job: '', startDate: '', contractor: '', contact: '', contactPhone: '', pm: '',
-      final: false, finalDate: ''
+      final: false, finalDate: '', assignedTo: ''
     };
     changeProjectsList(supKey, function (list) {
       for (var i = 0; i < list.length; i++) {
@@ -4846,7 +4911,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     head.className = 'project-table-head';
     var headLabels = ['Job', 'Start Date', 'Contractor', 'Contact', 'Contact #', 'PM'];
     // Awarded Projects (hideFinal) has no Final/Date column; foremen's tables keep it.
-    if (!hideFinal) headLabels.push('Final/Date');
+    if (!hideFinal) headLabels.push('Final/Date'); else headLabels.push(''); // Awarded lists: Assign button column
     headLabels.push('');
     headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
@@ -4864,7 +4929,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
 
     items.forEach(function (item) {
       var row = document.createElement('div');
-      row.className = 'project-row' + (item.final && !hideFinal ? ' is-final' : '');
+      row.className = 'project-row' + (item.final && !hideFinal ? ' is-final' : '') + (hideFinal && item.assignedTo ? ' is-assigned' : '');
 
       function makeProjectField(key, type) {
         var input = document.createElement('input');
@@ -4913,6 +4978,17 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       finalCell.appendChild(finalBox);
       finalCell.appendChild(makeProjectField('finalDate', 'date'));
       if (!hideFinal) row.appendChild(finalCell);
+
+      if (hideFinal) {
+        var assignBtn = document.createElement('button');
+        assignBtn.type = 'button';
+        assignBtn.className = 'project-assign-btn';
+        assignBtn.textContent = 'Assign';
+        assignBtn.disabled = disableControls;
+        if (item.assignedTo) assignBtn.title = 'Assigned to ' + item.assignedTo;
+        assignBtn.addEventListener('click', function () { openAssignDialog(supKey, item.id); });
+        row.appendChild(assignBtn);
+      }
 
       var removeBtn = document.createElement('button');
       removeBtn.type = 'button';
@@ -5078,6 +5154,268 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminProjPlumbingList.appendChild(buildProjectsTable(ADMIN_FUTURE_PLUMBING, disableControls, true));
     els.adminProjHvacList.innerHTML = '';
     els.adminProjHvacList.appendChild(buildProjectsTable(ADMIN_FUTURE_HVAC, disableControls, true));
+  }
+
+  // ---- Admin "Assign": copies an Awarded job to a Foreman's Projects list, or onto a
+  // Truck / Job Foreman's schedule for a run of weekdays. Nothing already on a
+  // schedule is ever overwritten: a busy day uses the next free Task slot, and a day
+  // with all three slots used is skipped and reported.
+  var assignState = { division: '', supKey: '', itemId: '', busy: false, done: false };
+  var assignChoices = {};
+  var assignColor = '';
+
+  function findProjectItem(supKey, id) {
+    var list = projectsDocsCache[supKey] || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  function buildAssignOptions(division) {
+    var sel = els.assignWho;
+    sel.innerHTML = '';
+    assignChoices = {};
+    var first = document.createElement('option');
+    first.value = '';
+    first.textContent = 'Choose who…';
+    sel.appendChild(first);
+    function addGroup(label, entries) {
+      if (!entries.length) return;
+      var g = document.createElement('optgroup');
+      g.label = label;
+      entries.forEach(function (en) {
+        var o = document.createElement('option');
+        o.value = en.value;
+        o.textContent = en.label;
+        g.appendChild(o);
+        assignChoices[en.value] = en;
+      });
+      sel.appendChild(g);
+    }
+    function scheduleEntry(key) { return { value: 's:' + key, kind: 'schedule', key: key, label: displayNameForPersonKey(key) }; }
+    if (division === 'HVAC') {
+      addGroup('Job Foremen (schedule)', ['hvac1', 'hvac2', 'hvac3', 'hvac4', 'hvac5', 'hvac6', 'hvac7'].map(scheduleEntry));
+    } else {
+      addGroup('Foremen (Projects list)', ['sup2', 'sup3', 'sup7'].map(function (k) {
+        return { value: 'p:' + k, kind: 'projects', key: k, label: displayNameForPersonKey(k) };
+      }));
+      var trucks = [];
+      SUP_KEYS.forEach(function (sk) {
+        (state.foremen[sk] || []).forEach(function (name) { trucks.push(scheduleEntry('foreman:' + sk + ':' + name)); });
+      });
+      addGroup('Trucks (schedule)', trucks);
+      addGroup('Others (schedule)', ['sup4', 'sup7'].map(scheduleEntry));
+    }
+  }
+
+  function syncAssignColorDots() {
+    var dots = els.assignColorRow.querySelectorAll('.calendar-color-dot');
+    for (var i = 0; i < dots.length; i++) {
+      dots[i].classList.toggle('is-selected', dots[i].getAttribute('data-color') === assignColor);
+    }
+  }
+
+  function syncAssignFields() {
+    var choice = assignChoices[els.assignWho.value];
+    els.assignSchedWrap.hidden = !(choice && choice.kind === 'schedule');
+    els.assignNote.textContent = (choice && choice.kind === 'projects')
+      ? 'Adds this job to ' + choice.label + '’s Projects list.'
+      : '';
+  }
+
+  function assignMessage(text) {
+    els.assignMsg.textContent = text;
+    els.assignMsg.hidden = !text;
+  }
+
+  function openAssignDialog(supKey, itemId) {
+    if (!isAdminUser) return;
+    var item = findProjectItem(supKey, itemId);
+    if (!item) return;
+    assignState = { division: (supKey === ADMIN_FUTURE_HVAC) ? 'HVAC' : 'Plumbing', supKey: supKey, itemId: itemId, busy: false, done: false };
+    buildAssignOptions(assignState.division);
+    els.assignJobLine.textContent = (item.job || '(no job name)') + (item.contractor ? ' — ' + item.contractor : '');
+    els.assignStart.value = '';
+    els.assignEnd.value = '';
+    assignColor = '';
+    syncAssignColorDots();
+    assignMessage('');
+    els.assignGoBtn.disabled = false;
+    els.assignGoBtn.textContent = 'Assign';
+    els.assignCancelBtn.textContent = 'Cancel';
+    syncAssignFields();
+    els.assignOverlay.hidden = false;
+  }
+
+  function closeAssignDialog() {
+    els.assignOverlay.hidden = true;
+  }
+
+  function assignWeekdayKeys(startIso, endIso) {
+    var sp = startIso.split('-');
+    var ep = endIso.split('-');
+    var cur = new Date(parseInt(sp[0], 10), parseInt(sp[1], 10) - 1, parseInt(sp[2], 10));
+    var end = new Date(parseInt(ep[0], 10), parseInt(ep[1], 10) - 1, parseInt(ep[2], 10));
+    var out = [];
+    while (cur <= end && out.length < 400) {
+      var dow = cur.getDay();
+      if (dow !== 0 && dow !== 6) out.push(dateKey(cur));
+      cur = addDays(cur, 1);
+    }
+    return out;
+  }
+
+  function assignShortDate(dk) {
+    var p = dk.split('-');
+    return parseInt(p[1], 10) + '/' + parseInt(p[2], 10);
+  }
+
+  // Foreman: copy the job to their Projects list (once - the same job is never added twice).
+  function assignToProjects(targetKey, item) {
+    ensureProjectsSub(targetKey);
+    var newId = 'aw-' + item.id;
+    var newItem = {
+      id: newId, job: item.job, startDate: item.startDate, contractor: item.contractor,
+      contact: item.contact, contactPhone: item.contactPhone, pm: item.pm,
+      final: false, finalDate: '', assignedTo: ''
+    };
+    var present = false;
+    return changeProjectsList(targetKey, function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === newId) { present = true; return list; }
+      }
+      present = false;
+      return [newItem].concat(list);
+    }).then(function (ok) {
+      return { ok: ok, applied: (ok && !present) ? 1 : 0, already: (ok && present) ? 1 : 0, skipped: [] };
+    });
+  }
+
+  // Truck / Job Foreman: put the job on each chosen day of their schedule. The schedule is
+  // re-read and changed in one step, so nothing already there can be lost.
+  function assignToSchedule(personKey, dks, job, colorKey) {
+    ensureScheduleSub(personKey);
+    var ready = scheduleReadyPromises[personKey];
+    var result = { ok: false, applied: 0, already: 0, skipped: [] };
+    function hasData(t) {
+      return !!(t && (t.jobName || t.po || t.address || t.stage || t.pm || t.contractor || t.superintendent || t.superintendentPhone || t.comment || t.color));
+    }
+    function sameJob(t) {
+      return !!(t && t.jobName && t.jobName.trim().toLowerCase() === job.jobName.toLowerCase());
+    }
+    function taskFor(color) {
+      return {
+        jobName: job.jobName, po: '', address: '', stage: '', pm: job.pm, contractor: job.contractor,
+        superintendent: job.contact, superintendentPhone: job.contactPhone, comment: '', color: color
+      };
+    }
+    return ready.then(function () {
+      var ref = doc(dbHandle, 'schedules', slugify(personKey));
+      return runTransaction(dbHandle, function (tx) {
+        return tx.get(ref).then(function (snap) {
+          result = { ok: false, applied: 0, already: 0, skipped: [] };
+          var days = snap.exists() ? cloneDayMap(snap.data()) : {};
+          var patch = {};
+          dks.forEach(function (dk) {
+            var e = days[dk] || cloneDayMap({ x: {} }).x;
+            if (e.off) { result.skipped.push({ dk: dk, why: 'marked Off' }); return; }
+            if (e.holiday) { result.skipped.push({ dk: dk, why: 'company holiday' }); return; }
+            if (sameJob(e) || sameJob(e.task2) || sameJob(e.task3)) { result.already++; return; }
+            if (!hasData(e)) {
+              e.jobName = job.jobName; e.po = ''; e.address = ''; e.stage = ''; e.pm = job.pm; e.contractor = job.contractor;
+              e.superintendent = job.contact; e.superintendentPhone = job.contactPhone; e.comment = ''; e.color = colorKey;
+            } else if (!hasData(e.task2)) {
+              e.task2 = taskFor(colorKey);
+            } else if (!hasData(e.task3)) {
+              e.task3 = taskFor(colorKey);
+            } else {
+              result.skipped.push({ dk: dk, why: 'all three tasks already used' });
+              return;
+            }
+            patch[dk] = e;
+            result.applied++;
+          });
+          if (Object.keys(patch).length) tx.set(ref, patch, { merge: true });
+        });
+      });
+    }).then(function () {
+      result.ok = true;
+      return result;
+    }).catch(function (err) {
+      console.error('Assign to schedule failed', err);
+      return { ok: false, applied: 0, already: 0, skipped: [] };
+    });
+  }
+
+  function markAssigned(supKey, itemId, label) {
+    changeProjectsList(supKey, function (list) {
+      return list.map(function (it) {
+        if (it.id !== itemId) return it;
+        var names = it.assignedTo ? it.assignedTo.split(', ') : [];
+        if (names.indexOf(label) === -1) names.push(label);
+        var u = {};
+        Object.keys(it).forEach(function (k) { u[k] = it[k]; });
+        u.assignedTo = names.join(', ').slice(0, 200);
+        return u;
+      });
+    });
+  }
+
+  function runAssign() {
+    if (assignState.busy || assignState.done) return;
+    var choice = assignChoices[els.assignWho.value];
+    if (!choice) { assignMessage('Choose who to assign this job to.'); return; }
+    var item = findProjectItem(assignState.supKey, assignState.itemId);
+    if (!item) { assignMessage('That job is no longer on the list.'); return; }
+    var job = {
+      jobName: (item.job || '').trim().slice(0, 60),
+      contractor: (item.contractor || '').trim().slice(0, 60),
+      contact: (item.contact || '').trim().slice(0, 60),
+      contactPhone: (item.contactPhone || '').trim().slice(0, 20),
+      pm: (item.pm || '').trim().slice(0, 60)
+    };
+    if (!job.jobName) { assignMessage('Give the job a name first.'); return; }
+    var dks = [];
+    if (choice.kind === 'schedule') {
+      var sIso = els.assignStart.value;
+      var eIso = els.assignEnd.value;
+      if (!sIso || !eIso) { assignMessage('Pick a start date and an end date.'); return; }
+      if (eIso < sIso) { assignMessage('The end date can’t be before the start date.'); return; }
+      dks = assignWeekdayKeys(sIso, eIso);
+      if (!dks.length) { assignMessage('That range has no weekdays in it.'); return; }
+      if (dks.length >= 400) { assignMessage('That range is too long. Pick a shorter one.'); return; }
+    }
+    assignState.busy = true;
+    els.assignGoBtn.disabled = true;
+    els.assignGoBtn.textContent = 'Assigning…';
+    assignMessage('');
+    var work = (choice.kind === 'projects') ? assignToProjects(choice.key, item) : assignToSchedule(choice.key, dks, job, assignColor);
+    work.then(function (res) {
+      assignState.busy = false;
+      if (!res.ok) {
+        els.assignGoBtn.disabled = false;
+        els.assignGoBtn.textContent = 'Assign';
+        assignMessage('Couldn’t save this to ' + choice.label + '. Nothing was changed. Try again.');
+        return;
+      }
+      assignState.done = true;
+      els.assignGoBtn.textContent = 'Assigned';
+      els.assignCancelBtn.textContent = 'Close';
+      if (res.applied > 0 || res.already > 0) markAssigned(assignState.supKey, assignState.itemId, choice.label);
+      var lines = [];
+      if (choice.kind === 'projects') {
+        lines.push(res.applied ? ('Added to ' + choice.label + '’s Projects list.') : (choice.label + '’s Projects list already has this job.'));
+      } else {
+        lines.push('Added to ' + choice.label + '’s schedule on ' + res.applied + ' day' + (res.applied === 1 ? '' : 's') + '.');
+        if (res.already) lines.push(res.already + ' day' + (res.already === 1 ? '' : 's') + ' already had this job.');
+        if (res.skipped.length) {
+          lines.push('Skipped ' + res.skipped.length + ' day' + (res.skipped.length === 1 ? '' : 's') + ':');
+          res.skipped.forEach(function (sk) { lines.push('  ' + assignShortDate(sk.dk) + ' — ' + sk.why); });
+        }
+      }
+      assignMessage(lines.join('\n'));
+    });
   }
 
   // ---- Admin lists: T&M tickets and time-off requests, one list per division ----
@@ -6468,6 +6806,22 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminBtn.addEventListener('click', openAdminView);
     els.adminBackBtn.addEventListener('click', closeAdminView);
     els.adminLogsRefreshBtn.addEventListener('click', loadAdminList);
+    els.assignCancelBtn.addEventListener('click', closeAssignDialog);
+    els.assignGoBtn.addEventListener('click', runAssign);
+    els.assignWho.addEventListener('change', function () { assignMessage(''); syncAssignFields(); });
+    DAY_COLOR_KEYS.forEach(function (key) {
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'calendar-color-dot';
+      dot.setAttribute('data-color', key);
+      dot.title = key.charAt(0).toUpperCase() + key.slice(1);
+      dot.style.background = colorForKey(key).border;
+      dot.addEventListener('click', function () {
+        assignColor = (assignColor === key) ? '' : key;
+        syncAssignColorDots();
+      });
+      els.assignColorRow.appendChild(dot);
+    });
     Array.prototype.forEach.call(document.querySelectorAll('.admin-top-tab'), function (btn) {
       btn.addEventListener('click', function () { openAdminList(btn.getAttribute('data-kind')); });
     });
@@ -6598,6 +6952,17 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminBtn = q('adminBtn');
     els.adminOverlay = q('adminOverlay');
     els.adminBackBtn = q('adminBackBtn');
+    els.assignOverlay = q('assignOverlay');
+    els.assignJobLine = q('assignJobLine');
+    els.assignWho = q('assignWho');
+    els.assignSchedWrap = q('assignSchedWrap');
+    els.assignStart = q('assignStart');
+    els.assignEnd = q('assignEnd');
+    els.assignColorRow = q('assignColorRow');
+    els.assignNote = q('assignNote');
+    els.assignMsg = q('assignMsg');
+    els.assignCancelBtn = q('assignCancelBtn');
+    els.assignGoBtn = q('assignGoBtn');
     els.adminLogs = q('adminLogs');
     els.adminLogsRefreshBtn = q('adminLogsRefreshBtn');
     els.adminLogsPlumbing = q('adminLogsPlumbing');
