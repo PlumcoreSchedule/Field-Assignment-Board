@@ -1934,8 +1934,10 @@
   /* Logs shown under the tabs: Plumbing on the left half, HVAC on the right half. */
   .admin-panels { display: flex; justify-content: center; margin-bottom: 16px; }
   .admin-panels > .admin-awarded-tab { width: auto; max-width: 100%; text-align: center; }
-  .admin-logs-headrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 8px; }
-  .admin-logs-headrow .admin-logs-head { padding-bottom: 0; }
+  .admin-logs-headrow { position: relative; padding-bottom: 8px; }
+  .admin-logs-headrow .admin-logs-head { margin-bottom: 0; }
+  /* The Add project button sits inside the right end of the green bar; the heading stays centered. */
+  .admin-logs-headrow .btn { position: absolute; right: 8px; top: calc(50% - 4px); transform: translateY(-50%); }
   .admin-proj-list { width: 100%; overflow-x: auto; }
   /* Half-screen Awarded lists: tighter columns so the Assign and Remove buttons stay in view on a laptop. */
   .admin-proj-list .projects-table.no-final { min-width: 660px; }
@@ -1943,7 +1945,15 @@
   .admin-proj-list .projects-table.no-final .project-row { grid-template-columns: 1.6fr 112px 1.1fr 1fr 1fr 0.9fr 62px 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
   .admin-logs-bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
   .admin-logs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-  .admin-logs-head { font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-accent); padding: 0 2px 8px; }
+  /* Plumbing / HVAC headings: a green bar with the thin gold outline (same as the Admin tabs), text centered in its half. */
+  .admin-logs-head {
+    font-family: var(--font-mono); font-size: 0.95rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-accent);
+    text-align: center; box-sizing: border-box; margin-bottom: 8px;
+    border: 1px solid transparent; border-radius: 6px; padding: 10px 15px;
+    background:
+      linear-gradient(var(--color-panel-green), var(--color-panel-green)) padding-box,
+      linear-gradient(115deg, #7a5a12 0%, #d4af37 9%, #f9e27d 19%, #b8860b 31%, #e9c85a 43%, #fff6c4 51%, #c9a227 60%, #8a6414 73%, #e8c75a 86%, #a67c00 100%) border-box;
+  }
   /* Thin gold divider down the middle of the page: Plumbing on the left, HVAC on the right. */
   .admin-logs-cols { position: relative; }
   .admin-logs-cols::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; transform: translateX(-0.5px); background: linear-gradient(180deg, #7a5a12 0%, #d4af37 18%, #f9e27d 36%, #b8860b 54%, #e9c85a 72%, #c9a227 88%, #8a6414 100%); pointer-events: none; }
