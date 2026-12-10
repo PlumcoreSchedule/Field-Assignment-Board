@@ -2010,6 +2010,16 @@
   .projects-table.no-final { min-width: 920px; }
   .projects-table.no-final .project-table-head,
   .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 70px 84px; }
+  /* 5/8 Look Ahead only: a Notes column (50 characters) between Job and Start Date, with a down arrow that opens the whole note. */
+  .admin-proj-list .projects-table.no-final.look-notes { min-width: 960px; }
+  .admin-proj-list .projects-table.no-final.look-notes .project-table-head,
+  .admin-proj-list .projects-table.no-final.look-notes .project-row { grid-template-columns: 1.4fr 1.7fr 112px 1.1fr 1fr 1fr 0.9fr 62px 72px; }
+  .projects-table.look-notes .project-row.has-open-note { align-items: start; }
+  .project-notes-cell { position: relative; min-width: 0; }
+  .project-notes-input { display: block; resize: none; overflow: hidden; line-height: 1.3; padding-right: 30px; font-family: var(--font-body); }
+  .project-notes-toggle { position: absolute; right: 2px; top: 3px; width: 28px; height: 28px; padding: 0; margin: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--color-ink-muted); cursor: pointer; font-size: 14px; line-height: 1; }
+  .project-notes-toggle:hover { background: var(--color-surface-alt); color: var(--color-ink); }
+  .project-notes-cell.is-open .project-notes-toggle { transform: rotate(180deg); }
   /* Permits table: Job, P.O. #, Permit Type, Permit #, Address, Notes, City, Phone #, Misc, Remove (scrolls sideways on small screens). */
   .projects-table.permits-mode { min-width: 1300px; }
   .projects-table.permits-mode .project-table-head,
@@ -5072,7 +5082,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // scrollable on narrow screens rather than reflowing, so columns stay
     // aligned with the header like an actual spreadsheet.
     var table = document.createElement('div');
-    table.className = 'projects-table' + (permitMode ? ' permits-mode' : (hideFinal ? ' no-final' : ''));
+    var lookMode = !permitMode && supKey === ADMIN_LOOKAHEAD_58;
+    table.className = 'projects-table' + (permitMode ? ' permits-mode' : (hideFinal ? ' no-final' : '')) + (lookMode ? ' look-notes' : '');
 
     var head = document.createElement('div');
     head.className = 'project-table-head';
@@ -5081,6 +5092,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (!hideFinal) headLabels.push('Final/Date'); else headLabels.push(''); // Awarded lists: Assign button column
     headLabels.push('');
     // Permits lists: their own columns (Job on the left, Misc on the right), then the Remove column.
+    if (lookMode) headLabels.splice(1, 0, 'Notes');
     if (permitMode) headLabels = ['Job', 'P.O. #', 'Permit Type', 'Permit #', 'Address', 'Notes', 'City', 'Phone #', 'Misc', ''];
     headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
@@ -5122,6 +5134,58 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         return input;
       }
 
+      // 5/8 Look Ahead: Notes box (50 characters, one line) with a down arrow that opens the whole note.
+      function makeNotesCell() {
+        var cell = document.createElement('div');
+        var isOpen = lookNotesOpen[item.id] === true;
+        cell.className = 'project-notes-cell' + (isOpen ? ' is-open' : '');
+        var ta = document.createElement('textarea');
+        ta.className = 'project-cell-input project-notes-input';
+        ta.rows = 1;
+        ta.maxLength = 50;
+        ta.setAttribute('aria-label', 'Notes');
+        ta.value = (typeof item.notes === 'string') ? item.notes.slice(0, 50) : '';
+        ta.disabled = disableControls;
+        ta.setAttribute('wrap', isOpen ? 'soft' : 'off');
+        ta.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.keyCode === 13) e.preventDefault();
+        });
+        ta.addEventListener('input', function () {
+          if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/[\r\n]+/g, ' ').slice(0, 50);
+          if (lookNotesOpen[item.id] === true) fitLookNote(ta, true);
+        });
+        ta.addEventListener('blur', function () {
+          var stored = (typeof item.notes === 'string') ? item.notes : '';
+          var list = projectsDocsCache[supKey] || [];
+          for (var si = 0; si < list.length; si++) {
+            if (list[si].id === item.id) { stored = (typeof list[si].notes === 'string') ? list[si].notes : ''; break; }
+          }
+          if (ta.value === stored) return;
+          var newValue = ta.value;
+          updateProjectById(item.id, function (updated) { updated.notes = newValue; });
+        });
+        var arrow = document.createElement('button');
+        arrow.type = 'button';
+        arrow.className = 'project-notes-toggle';
+        arrow.textContent = '\u25BE';
+        arrow.setAttribute('aria-label', isOpen ? 'Hide full note' : 'Show full note');
+        arrow.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        arrow.addEventListener('mousedown', function (e) { e.preventDefault(); });
+        arrow.addEventListener('click', function () {
+          var open = !(lookNotesOpen[item.id] === true);
+          if (open) lookNotesOpen[item.id] = true; else delete lookNotesOpen[item.id];
+          cell.classList.toggle('is-open', open);
+          row.classList.toggle('has-open-note', open);
+          arrow.setAttribute('aria-label', open ? 'Hide full note' : 'Show full note');
+          arrow.setAttribute('aria-expanded', open ? 'true' : 'false');
+          fitLookNote(ta, open);
+        });
+        cell.appendChild(ta);
+        cell.appendChild(arrow);
+        return cell;
+      }
+      if (lookMode && lookNotesOpen[item.id] === true) row.className += ' has-open-note';
+
       if (permitMode) {
         ['job', 'po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'].forEach(function (k) {
           var f = makeProjectField(k, 'text');
@@ -5130,6 +5194,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         });
       } else {
         row.appendChild(makeProjectField('job', 'text'));
+        if (lookMode) row.appendChild(makeNotesCell());
         row.appendChild(makeProjectField('startDate', 'date'));
         row.appendChild(makeProjectField('contractor', 'text'));
         row.appendChild(makeProjectField('contact', 'text'));
@@ -5330,6 +5395,16 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // the Awarded lists, without Assign), stored like the other lists in projects/lookahead58.
   var ADMIN_LOOKAHEAD_58 = 'lookAhead58';
   var lookAheadOpen = false;
+  // Look Ahead rows whose Notes box is expanded (kept here so a redraw after saving does not close it).
+  var lookNotesOpen = {};
+
+  // Sizes an expanded Notes box to show the whole note; a closed one is back to a single line.
+  function fitLookNote(ta, open) {
+    ta.setAttribute('wrap', open ? 'soft' : 'off');
+    ta.style.height = '';
+    ta.scrollLeft = 0;
+    if (open) ta.style.height = Math.max(34, ta.scrollHeight + 2) + 'px';
+  }
 
   function renderLookAhead() {
     els.adminLookAheadTab.classList.toggle('is-active', lookAheadOpen);
@@ -5340,6 +5415,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminLookAheadAdd.disabled = disableControls;
     els.adminLookAheadList.innerHTML = '';
     els.adminLookAheadList.appendChild(buildProjectsTable(ADMIN_LOOKAHEAD_58, disableControls, true, false));
+    Array.prototype.forEach.call(els.adminLookAheadList.querySelectorAll('.project-notes-cell.is-open .project-notes-input'), function (ta) { fitLookNote(ta, true); });
   }
 
   // Admin home: the Plumbing and HVAC tabs each open their own area (one at a time, none open by default).
