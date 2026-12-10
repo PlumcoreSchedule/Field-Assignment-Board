@@ -1934,6 +1934,15 @@
   .admin-look-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   .admin-look-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
   #adminLookAhead[hidden] { display: none; }
+  /* Admin home: "Plumbing" and "HVAC" are tabs side by side under the Awarded Projects tab. Each is as wide as the
+     Awarded Projects tab: a hidden copy of that tab's text sets the width, so it matches on any device font; the visible label sits centered over it.
+     On a narrow phone the two shrink to fit side by side. */
+  .admin-div-tabs { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; }
+  .admin-div-tab { appearance: none; -webkit-appearance: none; font: inherit; cursor: pointer; margin: 0; color: inherit; text-align: center; white-space: nowrap; position: relative; overflow: hidden; flex: 0 1 auto; min-width: 0; }
+  .admin-div-tab .admin-div-sizer { display: inline; visibility: hidden; }
+  .admin-div-tab .admin-div-label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; }
+  .admin-div-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
+  #adminPlumbingArea[hidden], #adminHvacArea[hidden] { display: none; }
   @media (max-width: 720px) {
     .calendar-overlay-header .admin-header-tabs { grid-column: 1 / -1; grid-row: 3; justify-self: end; margin-left: 0; }
   }
@@ -2728,17 +2737,18 @@
     <button type="button" class="admin-band admin-top-tab admin-awarded-tab" data-kind="projects" aria-pressed="false"><span class="brand-mark">Awarded Projects</span></button>
     </div>
     <div id="adminHome">
-      <div class="admin-logs-cols admin-home-cols">
-        <div class="admin-logs-col">
-          <div class="admin-logs-head">Plumbing</div>
-          <div class="admin-look-row"><button type="button" id="adminLookAheadTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">5/8 Look Ahead</span></button></div>
-          <div id="adminLookAhead" hidden>
-            <div class="admin-look-bar"><button type="button" id="adminLookAheadAdd" class="btn btn-sm btn-primary">Add project</button></div>
-            <div id="adminLookAheadList" class="admin-proj-list"></div>
-          </div>
-        </div>
-        <div class="admin-logs-col"><div class="admin-logs-head">HVAC</div></div>
+      <div class="admin-div-tabs">
+        <button type="button" class="admin-band admin-div-tab" data-div="plumbing" aria-pressed="false"><span class="brand-mark admin-div-sizer" aria-hidden="true">Awarded Projects</span><span class="brand-mark admin-div-label">Plumbing</span></button>
+        <button type="button" class="admin-band admin-div-tab" data-div="hvac" aria-pressed="false"><span class="brand-mark admin-div-sizer" aria-hidden="true">Awarded Projects</span><span class="brand-mark admin-div-label">HVAC</span></button>
       </div>
+      <div id="adminPlumbingArea" hidden>
+        <div class="admin-look-row"><button type="button" id="adminLookAheadTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">5/8 Look Ahead</span></button></div>
+        <div id="adminLookAhead" hidden>
+          <div class="admin-look-bar"><button type="button" id="adminLookAheadAdd" class="btn btn-sm btn-primary">Add project</button></div>
+          <div id="adminLookAheadList" class="admin-proj-list"></div>
+        </div>
+      </div>
+      <div id="adminHvacArea" hidden></div>
     </div>
     <div id="adminProjects" hidden>
       <div class="admin-logs-cols">
@@ -5257,6 +5267,27 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminLookAheadList.appendChild(buildProjectsTable(ADMIN_LOOKAHEAD_58, disableControls, true, false));
   }
 
+  // Admin home: the Plumbing and HVAC tabs each open their own area (one at a time, none open by default).
+  // The "5/8 Look Ahead" tab lives inside the Plumbing area; the HVAC area is empty for now.
+  var adminDivOpen = '';
+
+  function renderAdminDivTabs() {
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-div-tab'), function (btn) {
+      var on = (btn.getAttribute('data-div') === adminDivOpen);
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    els.adminPlumbingArea.hidden = (adminDivOpen !== 'plumbing');
+    els.adminHvacArea.hidden = (adminDivOpen !== 'hvac');
+  }
+
+  function toggleAdminDiv(div) {
+    if (!isAdminUser) return;
+    adminDivOpen = (adminDivOpen === div) ? '' : div;
+    renderAdminDivTabs();
+    if (adminDivOpen === 'plumbing') renderLookAhead();
+  }
+
   function toggleLookAhead() {
     if (!isAdminUser) return;
     lookAheadOpen = !lookAheadOpen;
@@ -5733,6 +5764,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     closeAdminList();
     closeAdminProjects();
     lookAheadOpen = false;
+    adminDivOpen = '';
+    renderAdminDivTabs();
     renderLookAhead();
     adminOpen = false;
     els.adminOverlay.hidden = true;
@@ -6979,6 +7012,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       if (!projectsOpenSup) return;
       addProjectTo(projectsOpenSup);
     });
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-div-tab'), function (btn) {
+      btn.addEventListener('click', function () { toggleAdminDiv(btn.getAttribute('data-div')); });
+    });
     els.adminLookAheadTab.addEventListener('click', toggleLookAhead);
     els.adminLookAheadAdd.addEventListener('click', function () { addProjectTo(ADMIN_LOOKAHEAD_58); });
     els.adminProjPlumbingAdd.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_PLUMBING); });
@@ -7099,6 +7135,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminLogsHvac = q('adminLogsHvac');
     els.adminProjects = q('adminProjects');
     els.adminHome = q('adminHome');
+    els.adminPlumbingArea = q('adminPlumbingArea');
+    els.adminHvacArea = q('adminHvacArea');
     els.adminLookAheadTab = q('adminLookAheadTab');
     els.adminLookAhead = q('adminLookAhead');
     els.adminLookAheadAdd = q('adminLookAheadAdd');
