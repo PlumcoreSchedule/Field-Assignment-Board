@@ -1944,7 +1944,15 @@
   .admin-div-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   #adminPlumbingArea[hidden], #adminHvacArea[hidden] { display: none; }
   @media (max-width: 720px) {
-    .calendar-overlay-header .admin-header-tabs { grid-column: 1 / -1; grid-row: 3; justify-self: end; margin-left: 0; }
+    .calendar-overlay-header .admin-header-tabs { grid-column: 1 / -1; grid-row: 3; justify-self: stretch; margin-left: 0; gap: 6px; min-width: 0; }
+    /* Three tabs share the phone-width row; they shrink (smaller text and padding) instead of running off the screen. */
+    .admin-header-tabs .admin-top-tab { flex: 1 1 0; min-width: 0; padding: 10px 4px; }
+    .admin-header-tabs .admin-top-tab .brand-mark { font-size: 0.74rem; letter-spacing: 0.06em; }
+  }
+  /* With three header tabs (Permits, T&M Tickets, Time-Off) the centered logo would sit on top of the Permits tab
+     on mid-size screens, so on the Admin page only the logo drops back into the row (smaller) below 1340px wide. */
+  @media (min-width: 721px) and (max-width: 1340px) {
+    #adminOverlay img.topbar-center-logo { position: static; left: auto; top: auto; transform: none; height: 36px; width: auto; margin: 0 auto; z-index: auto; }
   }
   /* Logs shown under the tabs: Plumbing on the left half, HVAC on the right half. */
   .admin-panels { display: flex; justify-content: center; margin-bottom: 16px; }
@@ -2724,6 +2732,7 @@
     <button type="button" id="adminBackBtn" class="calendar-back-btn">‹ Back to board</button>
     <span class="calendar-person-name">Admin</span>
     <div class="admin-header-tabs">
+      <button type="button" class="admin-band admin-top-tab" data-kind="permits" aria-pressed="false"><span class="brand-mark">Permits</span></button>
       <button type="button" class="admin-band admin-top-tab" data-kind="tm" aria-pressed="false"><span class="brand-mark">T&amp;M Tickets</span></button>
       <button type="button" class="admin-band admin-top-tab" data-kind="timeoff" aria-pressed="false"><span class="brand-mark">Time-Off</span></button>
     </div>
@@ -2749,6 +2758,10 @@
         </div>
       </div>
       <div id="adminHvacArea" hidden></div>
+    </div>
+    <div id="adminPermits" hidden>
+      <div class="admin-look-bar"><button type="button" id="adminPermitsAdd" class="btn btn-sm btn-primary">Add project</button></div>
+      <div id="adminPermitsList" class="admin-proj-list"></div>
     </div>
     <div id="adminProjects" hidden>
       <div class="admin-logs-cols">
@@ -5208,7 +5221,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (adminOpen && !isAdminUser) closeAdminView();
     if (adminListOpen && !isAdminUser) closeAdminList();
     if (adminProjectsOpen && !isAdminUser) closeAdminProjects();
-    if (adminProjectsOpen || lookAheadOpen) scheduleProjectsRender();
+    if (adminPermitsOpen && !isAdminUser) closeAdminList();
+    if (adminProjectsOpen || lookAheadOpen || adminPermitsOpen) scheduleProjectsRender();
   }
 
   // Project tables (foremen's Projects pages and the Admin Awarded Projects lists) are
@@ -5231,6 +5245,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     projectsRenderPending = false;
     if (projectsOpenSup) renderProjectsOverlay();
     if (adminProjectsOpen) renderAdminProjects();
+    if (adminPermitsOpen) renderAdminPermits();
     if (lookAheadOpen) renderLookAhead();
   }
 
@@ -5293,6 +5308,19 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     lookAheadOpen = !lookAheadOpen;
     if (lookAheadOpen) ensureProjectsSub(ADMIN_LOOKAHEAD_58);
     renderLookAhead();
+  }
+
+  // Admin "Permits" tab (left of T&M Tickets): a list you type into, same table as 5/8 Look Ahead
+  // (no Assign button), stored like the other lists in projects/permits.
+  var ADMIN_PERMITS = 'permits';
+  var adminPermitsOpen = false;
+
+  function renderAdminPermits() {
+    if (!adminPermitsOpen) return;
+    var disableControls = dbUnavailable || !canEdit;
+    els.adminPermitsAdd.disabled = disableControls;
+    els.adminPermitsList.innerHTML = '';
+    els.adminPermitsList.appendChild(buildProjectsTable(ADMIN_PERMITS, disableControls, true, true));
   }
 
   function closeAdminProjects() {
@@ -5581,6 +5609,15 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // side by side. Clicking the tab that is already open closes it and shows the plain Admin page again.
   function openAdminList(kind) {
     if (!isAdminUser) return;
+    if (kind === 'permits') {
+      if (adminPermitsOpen) { closeAdminList(); return; }
+      closeAdminList();
+      adminPermitsOpen = true;
+      ensureProjectsSub(ADMIN_PERMITS);
+      syncAdminTabs();
+      renderAdminPermits();
+      return;
+    }
     if (kind === 'projects') {
       if (adminProjectsOpen) { closeAdminList(); return; }
       closeAdminList();
@@ -5594,6 +5631,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     var k = (kind === 'timeoff') ? 'timeoff' : 'tm';
     if (adminListOpen && adminListKind === k) { closeAdminList(); return; }
     adminProjectsOpen = false;
+    adminPermitsOpen = false;
     adminListOpen = true;
     adminListKind = k;
     syncAdminTabs();
@@ -5604,6 +5642,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     adminListOpen = false;
     adminListKind = '';
     adminProjectsOpen = false;
+    adminPermitsOpen = false;
     adminListLoadId++;
     syncAdminTabs();
   }
@@ -5611,13 +5650,14 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   function syncAdminTabs() {
     Array.prototype.forEach.call(document.querySelectorAll('.admin-top-tab'), function (btn) {
       var bk = btn.getAttribute('data-kind');
-      var on = (bk === 'projects') ? adminProjectsOpen : (adminListOpen && bk === adminListKind);
+      var on = (bk === 'projects') ? adminProjectsOpen : (bk === 'permits') ? adminPermitsOpen : (adminListOpen && bk === adminListKind);
       if (on) btn.classList.add('is-active'); else btn.classList.remove('is-active');
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     els.adminLogs.hidden = !adminListOpen;
     els.adminProjects.hidden = !adminProjectsOpen;
-    els.adminHome.hidden = (adminListOpen || adminProjectsOpen);
+    els.adminPermits.hidden = !adminPermitsOpen;
+    els.adminHome.hidden = (adminListOpen || adminProjectsOpen || adminPermitsOpen);
   }
 
   function loadAdminList() {
@@ -7017,6 +7057,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
     els.adminLookAheadTab.addEventListener('click', toggleLookAhead);
     els.adminLookAheadAdd.addEventListener('click', function () { addProjectTo(ADMIN_LOOKAHEAD_58); });
+    els.adminPermitsAdd.addEventListener('click', function () { addProjectTo(ADMIN_PERMITS); });
     els.adminProjPlumbingAdd.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_PLUMBING); });
     els.adminProjHvacAdd.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_HVAC); });
 
@@ -7134,6 +7175,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminLogsPlumbing = q('adminLogsPlumbing');
     els.adminLogsHvac = q('adminLogsHvac');
     els.adminProjects = q('adminProjects');
+    els.adminPermits = q('adminPermits');
+    els.adminPermitsAdd = q('adminPermitsAdd');
+    els.adminPermitsList = q('adminPermitsList');
     els.adminHome = q('adminHome');
     els.adminPlumbingArea = q('adminPlumbingArea');
     els.adminHvacArea = q('adminHvacArea');
