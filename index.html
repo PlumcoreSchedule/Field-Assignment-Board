@@ -2010,7 +2010,7 @@
   .projects-table.no-final { min-width: 920px; }
   .projects-table.no-final .project-table-head,
   .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 70px 84px; }
-  /* 5/8 Look Ahead only: a Notes column (50 characters) between Job and Start Date, with a down arrow that opens the whole note. */
+  /* 5/8 Look Ahead only: a Notes column (200 characters) between Job and Start Date, with a down arrow that opens the whole note. */
   .admin-proj-list .projects-table.no-final.look-notes { min-width: 960px; }
   .admin-proj-list .projects-table.no-final.look-notes .project-table-head,
   .admin-proj-list .projects-table.no-final.look-notes .project-row { grid-template-columns: 1.4fr 1.7fr 112px 1.1fr 1fr 1fr 0.9fr 62px 72px; }
@@ -5134,7 +5134,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         return input;
       }
 
-      // 5/8 Look Ahead: Notes box (50 characters, one line) with a down arrow that opens the whole note.
+      // 5/8 Look Ahead: Notes box (200 characters, one line) with a down arrow that opens the whole note.
       function makeNotesCell() {
         var cell = document.createElement('div');
         var isOpen = lookNotesOpen[item.id] === true;
@@ -5142,16 +5142,16 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         var ta = document.createElement('textarea');
         ta.className = 'project-cell-input project-notes-input';
         ta.rows = 1;
-        ta.maxLength = 50;
+        ta.maxLength = 200;
         ta.setAttribute('aria-label', 'Notes');
-        ta.value = (typeof item.notes === 'string') ? item.notes.slice(0, 50) : '';
+        ta.value = (typeof item.notes === 'string') ? item.notes.slice(0, 200) : '';
         ta.disabled = disableControls;
         ta.setAttribute('wrap', isOpen ? 'soft' : 'off');
         ta.addEventListener('keydown', function (e) {
           if (e.key === 'Enter' || e.keyCode === 13) e.preventDefault();
         });
         ta.addEventListener('input', function () {
-          if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/[\r\n]+/g, ' ').slice(0, 50);
+          if (/[\r\n]/.test(ta.value)) ta.value = ta.value.replace(/[\r\n]+/g, ' ').slice(0, 200);
           if (lookNotesOpen[item.id] === true) fitLookNote(ta, true);
         });
         ta.addEventListener('blur', function () {
