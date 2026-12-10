@@ -1934,6 +1934,11 @@
   .admin-look-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   .admin-look-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
   #adminLookAhead[hidden] { display: none; }
+  /* Permits: a tab per year (left) on the same line as the Add project button (right). */
+  .admin-permits-bar { justify-content: space-between; align-items: center; gap: 10px; }
+  .admin-year-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+  .admin-year-tab { appearance: none; -webkit-appearance: none; font: inherit; cursor: pointer; margin: 0; color: inherit; text-align: center; white-space: nowrap; }
+  .admin-year-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   /* Admin home: "Plumbing" and "HVAC" are tabs side by side under the Awarded Projects tab. Each is as wide as the
      Awarded Projects tab: a hidden copy of that tab's text sets the width, so it matches on any device font; the visible label sits centered over it.
      On a narrow phone the two shrink to fit side by side. */
@@ -2760,7 +2765,13 @@
       <div id="adminHvacArea" hidden></div>
     </div>
     <div id="adminPermits" hidden>
-      <div class="admin-look-bar"><button type="button" id="adminPermitsAdd" class="btn btn-sm btn-primary">Add project</button></div>
+      <div class="admin-look-bar admin-permits-bar">
+        <div class="admin-year-tabs">
+          <button type="button" class="admin-band admin-year-tab" data-year="2026" aria-pressed="false"><span class="brand-mark">2026</span></button>
+          <button type="button" class="admin-band admin-year-tab" data-year="2027" aria-pressed="false"><span class="brand-mark">2027</span></button>
+        </div>
+        <button type="button" id="adminPermitsAdd" class="btn btn-sm btn-primary">Add project</button>
+      </div>
       <div id="adminPermitsList" class="admin-proj-list"></div>
     </div>
     <div id="adminProjects" hidden>
@@ -5312,15 +5323,37 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
 
   // Admin "Permits" tab (left of T&M Tickets): a list you type into, same table as 5/8 Look Ahead
   // (no Assign button), stored like the other lists in projects/permits.
-  var ADMIN_PERMITS = 'permits';
+  // One list per year tab: 2026 is projects/permits (the first list), 2027 is projects/permits2027.
+  // Opening the Permits tab shows the current year (the earliest/latest tab if the year has no tab of its own).
+  var PERMIT_YEAR_KEYS = { '2026': 'permits', '2027': 'permits2027' };
   var adminPermitsOpen = false;
+  var adminPermitsYear = '2026';
+
+  function currentPermitYear() {
+    var y = new Date().getFullYear();
+    if (y < 2026) y = 2026;
+    if (y > 2027) y = 2027;
+    return String(y);
+  }
 
   function renderAdminPermits() {
     if (!adminPermitsOpen) return;
     var disableControls = dbUnavailable || !canEdit;
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-year-tab'), function (btn) {
+      var on = (btn.getAttribute('data-year') === adminPermitsYear);
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
     els.adminPermitsAdd.disabled = disableControls;
     els.adminPermitsList.innerHTML = '';
-    els.adminPermitsList.appendChild(buildProjectsTable(ADMIN_PERMITS, disableControls, true, true));
+    els.adminPermitsList.appendChild(buildProjectsTable(PERMIT_YEAR_KEYS[adminPermitsYear], disableControls, true, true));
+  }
+
+  function selectPermitYear(year) {
+    if (!isAdminUser || !PERMIT_YEAR_KEYS[year]) return;
+    adminPermitsYear = year;
+    ensureProjectsSub(PERMIT_YEAR_KEYS[year]);
+    renderAdminPermits();
   }
 
   function closeAdminProjects() {
@@ -5613,7 +5646,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       if (adminPermitsOpen) { closeAdminList(); return; }
       closeAdminList();
       adminPermitsOpen = true;
-      ensureProjectsSub(ADMIN_PERMITS);
+      adminPermitsYear = currentPermitYear();
+      ensureProjectsSub(PERMIT_YEAR_KEYS[adminPermitsYear]);
       syncAdminTabs();
       renderAdminPermits();
       return;
@@ -7057,7 +7091,10 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
     els.adminLookAheadTab.addEventListener('click', toggleLookAhead);
     els.adminLookAheadAdd.addEventListener('click', function () { addProjectTo(ADMIN_LOOKAHEAD_58); });
-    els.adminPermitsAdd.addEventListener('click', function () { addProjectTo(ADMIN_PERMITS); });
+    els.adminPermitsAdd.addEventListener('click', function () { addProjectTo(PERMIT_YEAR_KEYS[adminPermitsYear]); });
+    Array.prototype.forEach.call(document.querySelectorAll('.admin-year-tab'), function (btn) {
+      btn.addEventListener('click', function () { selectPermitYear(btn.getAttribute('data-year')); });
+    });
     els.adminProjPlumbingAdd.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_PLUMBING); });
     els.adminProjHvacAdd.addEventListener('click', function () { addProjectTo(ADMIN_FUTURE_HVAC); });
 
