@@ -1996,6 +1996,10 @@
   .projects-table.no-final { min-width: 920px; }
   .projects-table.no-final .project-table-head,
   .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 70px 84px; }
+  /* Permits table: Job, P.O. #, Permit Type, Permit #, Address, Notes, City, Phone #, Misc, Remove (scrolls sideways on small screens). */
+  .projects-table.permits-mode { min-width: 1300px; }
+  .projects-table.permits-mode .project-table-head,
+  .projects-table.permits-mode .project-row { grid-template-columns: 1.5fr 0.8fr 1fr 1fr 1.5fr 1.7fr 1fr 1fr 1fr 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
   /* Awarded job that has been assigned: the whole row turns green (same greens as a Final project). */
   .project-row.is-assigned,
   .project-row.is-assigned:nth-child(even) { background: #CFF3DA; }
@@ -3206,10 +3210,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // doc per supervisor (projects/sup2, projects/sup3) as an `items` array —
   // there's no per-day keying to worry about, so writes just replace the
   // whole array. Same looser "any signed-in user can edit" rule as Schedule.
+  var PERMIT_FIELD_KEYS = ['po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'];
+
   function cloneProjectsList(items) {
     return (Array.isArray(items) ? items : []).map(function (it) {
       it = it || {};
-      return {
+      var out = {
         id: (typeof it.id === 'string' && it.id) ? it.id : (Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
         job: typeof it.job === 'string' ? it.job : '',
         startDate: typeof it.startDate === 'string' ? it.startDate : '',
@@ -3224,6 +3230,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         // Awarded jobs only: who it has been assigned to (shown as a green row).
         assignedTo: typeof it.assignedTo === 'string' ? it.assignedTo.slice(0, 200) : ''
       };
+      // Permits lists only (P.O. #, Permit Type, Permit #, Address, Notes, City, Phone #, Misc). Kept when present so
+      // they are never dropped on save; other lists never get these keys, so their saved data is unchanged.
+      PERMIT_FIELD_KEYS.forEach(function (k) {
+        if (typeof it[k] === 'string') out[k] = it[k].slice(0, 300);
+      });
+      return out;
     });
   }
 
@@ -5009,13 +5021,15 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // (projects/<supKey> in Firestore). Shared by the foremen's Projects page
   // (renderProjectsOverlay) and the Admin page's Future Projects lists, so
   // both look and behave identically.
-  function buildProjectsTable(supKey, disableControls, hideFinal, noAssign) {
+  function buildProjectsTable(supKey, disableControls, hideFinal, noAssign, permitMode) {
     // Shown latest Start Date first (see sortProjectsForDisplay). Every edit
     // below finds its project by id, never by position in this sorted view,
     // so what's displayed can never be mistaken for the stored order.
-    var items = (supKey === ADMIN_LOOKAHEAD_58)
-      ? sortLookAheadForDisplay(projectsDocsCache[supKey] || [])
-      : sortProjectsForDisplay(projectsDocsCache[supKey] || []);
+    var items = permitMode
+      ? (projectsDocsCache[supKey] || []).slice()
+      : (supKey === ADMIN_LOOKAHEAD_58)
+        ? sortLookAheadForDisplay(projectsDocsCache[supKey] || [])
+        : sortProjectsForDisplay(projectsDocsCache[supKey] || []);
 
     // Changes one project (found by id in the newest saved list, never by screen position).
     function updateProjectById(id, mutate) {
@@ -5035,7 +5049,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // scrollable on narrow screens rather than reflowing, so columns stay
     // aligned with the header like an actual spreadsheet.
     var table = document.createElement('div');
-    table.className = 'projects-table' + (hideFinal ? ' no-final' : '');
+    table.className = 'projects-table' + (permitMode ? ' permits-mode' : (hideFinal ? ' no-final' : ''));
 
     var head = document.createElement('div');
     head.className = 'project-table-head';
@@ -5043,6 +5057,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // Awarded Projects (hideFinal) has no Final/Date column; foremen's tables keep it.
     if (!hideFinal) headLabels.push('Final/Date'); else headLabels.push(''); // Awarded lists: Assign button column
     headLabels.push('');
+    // Permits lists: their own columns (Job on the left, Misc on the right), then the Remove column.
+    if (permitMode) headLabels = ['Job', 'P.O. #', 'Permit Type', 'Permit #', 'Address', 'Notes', 'City', 'Phone #', 'Misc', ''];
     headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
       cell.textContent = labelText;
@@ -5066,15 +5082,15 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         input.className = 'project-cell-input';
         input.type = type || 'text';
         if (type !== 'date') input.maxLength = 80;
-        input.value = item[key];
+        input.value = (typeof item[key] === 'string') ? item[key] : '';
         input.disabled = disableControls;
         input.addEventListener('blur', function () {
           // Nothing to save if the box wasn't actually changed - avoids
           // rewriting the whole list (and re-sorting) on a plain click-through.
-          var stored = item[key];
+          var stored = (typeof item[key] === 'string') ? item[key] : '';
           var list = projectsDocsCache[supKey] || [];
           for (var si = 0; si < list.length; si++) {
-            if (list[si].id === item.id) { stored = list[si][key]; break; }
+            if (list[si].id === item.id) { stored = (typeof list[si][key] === 'string') ? list[si][key] : ''; break; }
           }
           if (input.value === stored) return;
           var newValue = input.value;
@@ -5083,12 +5099,20 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         return input;
       }
 
-      row.appendChild(makeProjectField('job', 'text'));
-      row.appendChild(makeProjectField('startDate', 'date'));
-      row.appendChild(makeProjectField('contractor', 'text'));
-      row.appendChild(makeProjectField('contact', 'text'));
-      row.appendChild(makeProjectField('contactPhone', 'text'));
-      row.appendChild(makeProjectField('pm', 'text'));
+      if (permitMode) {
+        ['job', 'po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'].forEach(function (k) {
+          var f = makeProjectField(k, 'text');
+          f.maxLength = 300;
+          row.appendChild(f);
+        });
+      } else {
+        row.appendChild(makeProjectField('job', 'text'));
+        row.appendChild(makeProjectField('startDate', 'date'));
+        row.appendChild(makeProjectField('contractor', 'text'));
+        row.appendChild(makeProjectField('contact', 'text'));
+        row.appendChild(makeProjectField('contactPhone', 'text'));
+        row.appendChild(makeProjectField('pm', 'text'));
+      }
 
       // Final/Date: a small checkbox + a date box. Checking "Final" turns the
       // whole row green (the is-final class above); the date is independent
@@ -5109,7 +5133,9 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       finalCell.appendChild(makeProjectField('finalDate', 'date'));
       if (!hideFinal) row.appendChild(finalCell);
 
-      if (hideFinal && noAssign) {
+      if (permitMode) {
+        // Permits: no Final or Assign column, just Remove at the end of the row.
+      } else if (hideFinal && noAssign) {
         // Look Ahead list: no Assign button, but keep the column so Remove stays in its place.
         row.appendChild(document.createElement('span'));
       } else if (hideFinal) {
@@ -5346,7 +5372,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     });
     els.adminPermitsAdd.disabled = disableControls;
     els.adminPermitsList.innerHTML = '';
-    els.adminPermitsList.appendChild(buildProjectsTable(PERMIT_YEAR_KEYS[adminPermitsYear], disableControls, true, true));
+    els.adminPermitsList.appendChild(buildProjectsTable(PERMIT_YEAR_KEYS[adminPermitsYear], disableControls, true, true, true));
   }
 
   function selectPermitYear(year) {
