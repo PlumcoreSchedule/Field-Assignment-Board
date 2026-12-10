@@ -1937,6 +1937,20 @@
   /* Permits: a tab per year (left) on the same line as the Add project button (right). */
   .admin-permits-bar { justify-content: space-between; align-items: center; gap: 10px; }
   .admin-year-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
+  /* Permits search: typing highlights every box that contains the text (the list is not filtered). */
+  .admin-permits-search { flex: 1 1 200px; max-width: 360px; min-width: 0; display: flex; align-items: center; gap: 8px; }
+  .admin-permits-search-input { flex: 1 1 auto; min-width: 0; font-family: var(--font-body); font-size: var(--text-sm); color: var(--color-ink); background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 7px 10px; min-height: 34px; }
+  .admin-permits-search-input:focus { border-color: var(--color-focus); outline: none; }
+  .admin-permits-search-count { font-size: var(--text-xs); color: var(--color-ink-muted); white-space: nowrap; }
+  .admin-permits-bar { flex-wrap: wrap; }
+  @media (max-width: 720px) {
+    .admin-permits-search { order: 3; flex: 1 1 100%; max-width: none; }
+  }
+  .project-cell-input.is-search-hit { background: #FFF0A0; border-color: #D4AF37; color: #1c1c1c; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .project-cell-input.is-search-hit { background: #6A5710; border-color: #D4AF37; color: #fff6c4; }
+  }
+  :root[data-theme="dark"] .project-cell-input.is-search-hit { background: #6A5710; border-color: #D4AF37; color: #fff6c4; }
   .admin-year-tab { appearance: none; -webkit-appearance: none; font: inherit; cursor: pointer; margin: 0; color: inherit; text-align: center; white-space: nowrap; }
   .admin-year-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   /* Admin home: "Plumbing" and "HVAC" are tabs side by side under the Awarded Projects tab. Each is as wide as the
@@ -2774,6 +2788,10 @@
           <button type="button" class="admin-band admin-year-tab" data-year="2025" aria-pressed="false"><span class="brand-mark">2025</span></button>
           <button type="button" class="admin-band admin-year-tab" data-year="2026" aria-pressed="false"><span class="brand-mark">2026</span></button>
           <button type="button" class="admin-band admin-year-tab" data-year="2027" aria-pressed="false"><span class="brand-mark">2027</span></button>
+        </div>
+        <div class="admin-permits-search">
+          <input type="search" id="adminPermitsSearch" class="admin-permits-search-input" placeholder="Search permits" aria-label="Search permits" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" />
+          <span id="adminPermitsSearchCount" class="admin-permits-search-count" aria-live="polite"></span>
         </div>
         <button type="button" id="adminPermitsAdd" class="btn btn-sm btn-primary">Add project</button>
       </div>
@@ -5379,6 +5397,29 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminPermitsAdd.disabled = disableControls;
     els.adminPermitsList.innerHTML = '';
     els.adminPermitsList.appendChild(buildProjectsTable(PERMIT_YEAR_KEYS[adminPermitsYear], disableControls, true, true, true));
+    applyPermitSearch(false);
+  }
+
+  // Search box above the Permits list: every box whose text contains what was typed gets highlighted
+  // (case does not matter); rows are never hidden or changed. The count shows how many rows have a match.
+  function applyPermitSearch(scrollToFirst) {
+    var q = String(els.adminPermitsSearch.value || '').trim().toLowerCase();
+    var rows = els.adminPermitsList.querySelectorAll('.project-row');
+    var hitRows = 0;
+    var firstHit = null;
+    Array.prototype.forEach.call(rows, function (row) {
+      var rowHit = false;
+      Array.prototype.forEach.call(row.querySelectorAll('.project-cell-input'), function (inp) {
+        var hit = q !== '' && String(inp.value || '').toLowerCase().indexOf(q) !== -1;
+        inp.classList.toggle('is-search-hit', hit);
+        if (hit) { rowHit = true; if (!firstHit) firstHit = inp; }
+      });
+      if (rowHit) hitRows++;
+    });
+    els.adminPermitsSearchCount.textContent = q === '' ? '' : (hitRows === 0 ? 'No matches' : hitRows + (hitRows === 1 ? ' row' : ' rows'));
+    if (scrollToFirst && firstHit && firstHit.scrollIntoView) {
+      try { firstHit.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) { firstHit.scrollIntoView(); }
+    }
   }
 
   function selectPermitYear(year) {
@@ -5679,6 +5720,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       closeAdminList();
       adminPermitsOpen = true;
       adminPermitsYear = currentPermitYear();
+      els.adminPermitsSearch.value = '';
       ensureProjectsSub(PERMIT_YEAR_KEYS[adminPermitsYear]);
       syncAdminTabs();
       renderAdminPermits();
@@ -7124,6 +7166,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminLookAheadTab.addEventListener('click', toggleLookAhead);
     els.adminLookAheadAdd.addEventListener('click', function () { addProjectTo(ADMIN_LOOKAHEAD_58); });
     els.adminPermitsAdd.addEventListener('click', function () { addProjectTo(PERMIT_YEAR_KEYS[adminPermitsYear]); });
+    els.adminPermitsSearch.addEventListener('input', function () { applyPermitSearch(true); });
     Array.prototype.forEach.call(document.querySelectorAll('.admin-year-tab'), function (btn) {
       btn.addEventListener('click', function () { selectPermitYear(btn.getAttribute('data-year')); });
     });
@@ -7246,6 +7289,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.adminProjects = q('adminProjects');
     els.adminPermits = q('adminPermits');
     els.adminPermitsAdd = q('adminPermitsAdd');
+    els.adminPermitsSearch = q('adminPermitsSearch');
+    els.adminPermitsSearchCount = q('adminPermitsSearchCount');
     els.adminPermitsList = q('adminPermitsList');
     els.adminHome = q('adminHome');
     els.adminPlumbingArea = q('adminPlumbingArea');
