@@ -2771,6 +2771,7 @@
     <div id="adminPermits" hidden>
       <div class="admin-look-bar admin-permits-bar">
         <div class="admin-year-tabs">
+          <button type="button" class="admin-band admin-year-tab" data-year="2025" aria-pressed="false"><span class="brand-mark">2025</span></button>
           <button type="button" class="admin-band admin-year-tab" data-year="2026" aria-pressed="false"><span class="brand-mark">2026</span></button>
           <button type="button" class="admin-band admin-year-tab" data-year="2027" aria-pressed="false"><span class="brand-mark">2027</span></button>
         </div>
@@ -5353,15 +5354,16 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
 
   // Admin "Permits" tab (left of T&M Tickets): a list you type into, same table as 5/8 Look Ahead
   // (no Assign button), stored like the other lists in projects/permits.
-  // One list per year tab: 2026 is projects/permits (the first list), 2027 is projects/permits2027.
+  // One list per year tab: 2025 is projects/permits (the first list, which holds the permits entered from the 2025 sheet),
+  // 2026 is projects/permits2026 (new, blank) and 2027 is projects/permits2027.
   // Opening the Permits tab shows the current year (the earliest/latest tab if the year has no tab of its own).
-  var PERMIT_YEAR_KEYS = { '2026': 'permits', '2027': 'permits2027' };
+  var PERMIT_YEAR_KEYS = { '2025': 'permits', '2026': 'permits2026', '2027': 'permits2027' };
   var adminPermitsOpen = false;
   var adminPermitsYear = '2026';
 
   function currentPermitYear() {
     var y = new Date().getFullYear();
-    if (y < 2026) y = 2026;
+    if (y < 2025) y = 2025;
     if (y > 2027) y = 2027;
     return String(y);
   }
