@@ -2010,6 +2010,13 @@
   .projects-table.no-final { min-width: 920px; }
   .projects-table.no-final .project-table-head,
   .projects-table.no-final .project-row { grid-template-columns: 2fr 1.1fr 1.3fr 1.3fr 1.2fr 1.3fr 70px 84px; }
+  /* Permits: small map-pin link at the right end of each Address box; opens the address in Google Maps in a new tab. */
+  .project-addr-cell { position: relative; min-width: 0; }
+  .project-addr-cell .project-cell-input { padding-right: 32px; }
+  .project-addr-link { position: absolute; right: 2px; top: 3px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-sm); color: var(--color-accent); text-decoration: none; }
+  .project-addr-link[hidden] { display: none; }
+  .project-addr-link:hover { background: var(--color-surface-alt); }
+  .project-addr-link svg { width: 16px; height: 16px; display: block; }
   /* 5/8 Look Ahead only: a Notes column (200 characters) between Job and Start Date, with a down arrow that opens the whole note. */
   .admin-proj-list .projects-table.no-final.look-notes { min-width: 960px; }
   .admin-proj-list .projects-table.no-final.look-notes .project-table-head,
@@ -5186,11 +5193,35 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       }
       if (lookMode && lookNotesOpen[item.id] === true) row.className += ' has-open-note';
 
+      // Permits: the Address box keeps working as a normal box; a small map-pin link at its right end opens the
+      // address in Google Maps in a separate tab. No pin while the box is blank.
+      function makeAddressCell(f) {
+        var cell = document.createElement('div');
+        cell.className = 'project-addr-cell';
+        var link = document.createElement('a');
+        link.className = 'project-addr-link';
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.title = 'Open in Google Maps';
+        link.setAttribute('aria-label', 'Open address in Google Maps');
+        link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>';
+        function syncLink() {
+          var v = f.value.trim();
+          link.hidden = !v;
+          link.href = v ? ('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v)) : '#';
+        }
+        f.addEventListener('input', syncLink);
+        syncLink();
+        cell.appendChild(f);
+        cell.appendChild(link);
+        return cell;
+      }
+
       if (permitMode) {
         ['job', 'po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'].forEach(function (k) {
           var f = makeProjectField(k, 'text');
           f.maxLength = 300;
-          row.appendChild(f);
+          row.appendChild(k === 'address' ? makeAddressCell(f) : f);
         });
       } else {
         row.appendChild(makeProjectField('job', 'text'));
