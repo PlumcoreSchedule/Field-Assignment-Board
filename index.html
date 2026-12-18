@@ -2034,7 +2034,7 @@
   /* Permits table: Job, P.O. #, Permit Type, Permit #, Address, Notes, City, Phone #, Misc, Remove (scrolls sideways on small screens). */
   .projects-table.permits-mode { min-width: 1300px; }
   .projects-table.permits-mode .project-table-head,
-  .projects-table.permits-mode .project-row { grid-template-columns: 1.5fr 0.8fr 1fr 1fr 1.5fr 1.7fr 1fr 1fr 1fr 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .projects-table.permits-mode .project-row { grid-template-columns: 1.5fr 0.8fr 1fr 1fr 3.2fr 1fr 1fr 1fr 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
   /* Awarded job that has been assigned: the whole row turns green (same greens as a Final project). */
   .project-row.is-assigned,
   .project-row.is-assigned:nth-child(even) { background: #CFF3DA; }
@@ -5106,7 +5106,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     headLabels.push('');
     // Permits lists: their own columns (Job on the left, Misc on the right), then the Remove column.
     if (lookMode) headLabels.splice(1, 0, 'Notes');
-    if (permitMode) headLabels = ['Job', 'P.O. #', 'Permit Type', 'Permit #', 'Address', 'Notes', 'City', 'Phone #', 'Misc', ''];
+    if (permitMode) headLabels = ['Job', 'P.O. #', 'Permit Type', 'Permit #', 'Address', 'City', 'Phone #', 'Misc', ''];
     headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
       cell.textContent = labelText;
@@ -5224,7 +5224,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       }
 
       if (permitMode) {
-        ['job', 'po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'].forEach(function (k) {
+        ['job', 'po', 'permitType', 'permitNo', 'address', 'city', 'phone', 'misc'].forEach(function (k) {
           var f = makeProjectField(k, 'text');
           f.maxLength = 300;
           row.appendChild(k === 'address' ? makeAddressCell(f) : f);
