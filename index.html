@@ -1929,7 +1929,7 @@
   .admin-top-tab { appearance: none; -webkit-appearance: none; font: inherit; cursor: pointer; margin: 0; color: inherit; text-align: center; white-space: nowrap; }
   .admin-top-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   /* "5/8 Look Ahead" tab: left end, directly under the Plumbing bar on the Admin home page. */
-  .admin-look-row { display: flex; justify-content: flex-start; margin-bottom: 10px; }
+  .admin-look-row { display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
   .admin-look-tab { appearance: none; -webkit-appearance: none; font: inherit; cursor: pointer; margin: 0; color: inherit; text-align: center; white-space: nowrap; }
   .admin-look-tab.is-active { box-shadow: 0 0 0 2px rgba(249, 226, 125, 0.6); }
   .admin-look-bar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
@@ -2812,8 +2812,7 @@
         <button type="button" class="admin-band admin-div-tab" data-div="hvac" aria-pressed="false"><span class="brand-mark admin-div-sizer" aria-hidden="true">Awarded Projects</span><span class="brand-mark admin-div-label">HVAC</span></button>
       </div>
       <div id="adminPlumbingArea" hidden>
-        <div class="admin-look-row"><button type="button" id="adminLookAheadTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">5/8 Look Ahead</span></button></div>
-        <div class="admin-look-row"><button type="button" id="adminStagesTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">Job Stages</span></button></div>
+        <div class="admin-look-row"><button type="button" id="adminLookAheadTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">5/8 Look Ahead</span></button><button type="button" id="adminStagesTab" class="admin-band admin-look-tab" aria-pressed="false"><span class="brand-mark">Job Stages</span></button></div>
         <div id="adminLookAhead" hidden>
           <div class="admin-look-bar"><button type="button" id="adminLookAheadAdd" class="btn btn-sm btn-primary">Add project</button></div>
           <div id="adminLookAheadList" class="admin-proj-list"></div>
