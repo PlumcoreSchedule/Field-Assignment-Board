@@ -1937,6 +1937,8 @@
   #adminStages[hidden] { display: none; }
   /* Job Stages (Admin > Plumbing, under 5/8 Look Ahead): Slab | Rough | Set, one box each per row, then Remove. */
   .projects-table.stages-mode { min-width: 640px; }
+  /* Job Stages header (Slab | Rough | Set): green bar with larger orange text (same colors as the Admin tabs). */
+  .projects-table.stages-mode .project-table-head { background: var(--color-panel-green); border-bottom: 1px solid var(--color-panel-green-border); color: var(--color-accent); font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; letter-spacing: 0.14em; padding-top: 12px; padding-bottom: 12px; }
   .projects-table.stages-mode .project-table-head,
   .projects-table.stages-mode .project-row { grid-template-columns: 1fr 1fr 1fr 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
   /* Permits: a tab per year (left) on the same line as the Add project button (right). */
