@@ -1936,11 +1936,21 @@
   #adminLookAhead[hidden] { display: none; }
   #adminStages[hidden] { display: none; }
   /* Job Stages (Admin > Plumbing, under 5/8 Look Ahead): Slab | Rough | Set, one box each per row, then Remove. */
-  .projects-table.stages-mode { min-width: 640px; }
+  .projects-table.stages-mode { min-width: 1000px; }
   /* Job Stages header (Slab | Rough | Set): green bar with larger orange text (same colors as the Admin tabs). */
   .projects-table.stages-mode .project-table-head { background: var(--color-panel-green); border-bottom: 1px solid var(--color-panel-green-border); color: var(--color-accent); font-family: var(--font-mono); font-size: 1.15rem; font-weight: 700; letter-spacing: 0.14em; padding-top: 12px; padding-bottom: 12px; }
   .projects-table.stages-mode .project-table-head,
-  .projects-table.stages-mode .project-row { grid-template-columns: 1fr 1fr 1fr 72px; gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .projects-table.stages-mode .project-row { grid-template-columns: 1fr 1fr 1fr; gap: 10px; padding-left: 8px; padding-right: 8px; }
+  /* Each Job Stages job: its box plus its own Assign and Remove buttons (shown only while the box has a job in it). */
+  .stage-cell { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .stage-cell .project-cell-input { flex: 1 1 auto; min-width: 0; }
+  .stage-cell .project-assign-btn, .stage-cell .project-remove-btn { flex: 0 0 auto; padding: 5px 8px; }
+  .stage-cell .project-assign-btn[hidden], .stage-cell .project-remove-btn[hidden] { display: none; }
+  .stage-cell.is-assigned .project-cell-input { background: #CFF3DA; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .stage-cell.is-assigned .project-cell-input { background: #163B24; }
+  }
+  :root[data-theme="dark"] .stage-cell.is-assigned .project-cell-input { background: #163B24; }
   /* Permits: a tab per year (left) on the same line as the Add project button (right). */
   .admin-permits-bar { justify-content: space-between; align-items: center; gap: 10px; }
   .admin-year-tabs { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -3264,7 +3274,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // whole array. Same looser "any signed-in user can edit" rule as Schedule.
   var PERMIT_FIELD_KEYS = ['po', 'permitType', 'permitNo', 'address', 'notes', 'city', 'phone', 'misc'];
   // Job Stages list only (Slab, Rough, Set): kept when present, other lists never get these keys.
-  var STAGE_FIELD_KEYS = ['slab', 'rough', 'set'];
+  var STAGE_FIELD_KEYS = ['slab', 'rough', 'set', 'slabAssigned', 'roughAssigned', 'setAssigned'];
 
   function cloneProjectsList(items) {
     return (Array.isArray(items) ? items : []).map(function (it) {
@@ -3430,6 +3440,93 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
         if (PERMIT_YEAR_KEYS.hasOwnProperty(pk) && PERMIT_YEAR_KEYS[pk] === supKey) return list.concat([newItem]);
       }
       return [newItem].concat(list);
+    });
+  }
+
+  // ---- Job Stages list (Admin > Plumbing > Job Stages): three independent columns, Slab | Rough | Set-Out ----
+  // Each stored row holds one job per column (slab / rough / set, plus slabAssigned / roughAssigned / setAssigned).
+  // These helpers work on a whole list and return the changed list (used inside changeProjectsList).
+  var STAGE_COLS = ['slab', 'rough', 'set'];
+  var STAGE_LABELS = { slab: 'Slab', rough: 'Rough', set: 'Set-Out' };
+  function stageText(it, c) { return (it && typeof it[c] === 'string') ? it[c] : ''; }
+  function stageAssn(it, c) { return (it && typeof it[c + 'Assigned'] === 'string') ? it[c + 'Assigned'] : ''; }
+  function stageCols(list) {
+    var cols = {};
+    STAGE_COLS.forEach(function (c) {
+      cols[c] = list.map(function (it) { return { t: stageText(it, c), a: stageAssn(it, c) }; });
+    });
+    return cols;
+  }
+  function stageRowIndex(list, rowId) {
+    for (var i = 0; i < list.length; i++) { if (list[i].id === rowId) return i; }
+    return -1;
+  }
+  function stageRowBlankIn(cols, i) {
+    return STAGE_COLS.every(function (c) { return !(cols[c][i] && cols[c][i].t.trim()); });
+  }
+  // Rebuilds the rows from the three columns (rows keep their ids by position). A last row that was
+  // not empty before and is empty now is dropped, so a column that shrinks does not leave a blank line.
+  function stageFinish(list, cols, n) {
+    var before = stageCols(list);
+    while (n > 0 && n <= list.length && stageRowBlankIn(cols, n - 1) && !stageRowBlankIn(before, n - 1)) n--;
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var base = {};
+      if (list[i]) {
+        Object.keys(list[i]).forEach(function (k) { base[k] = list[i][k]; });
+      } else {
+        base = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), job: '', startDate: '', contractor: '', contact: '', contactPhone: '', pm: '', final: false, finalDate: '', assignedTo: '' };
+      }
+      STAGE_COLS.forEach(function (c) {
+        var e = cols[c][i] || { t: '', a: '' };
+        base[c] = e.t;
+        base[c + 'Assigned'] = e.a;
+      });
+      out.push(base);
+    }
+    return out;
+  }
+  // Takes one job out of one column; the jobs under it in that column move up one line.
+  function stageOpRemove(list, rowId, col) {
+    var idx = stageRowIndex(list, rowId);
+    if (idx < 0) return list;
+    var cols = stageCols(list);
+    cols[col].splice(idx, 1);
+    cols[col].push({ t: '', a: '' });
+    return stageFinish(list, cols, list.length);
+  }
+  // Moves one job to the bottom of another column (and closes the gap it leaves).
+  function stageOpMove(list, rowId, from, to) {
+    var idx = stageRowIndex(list, rowId);
+    if (idx < 0 || from === to) return list;
+    var cols = stageCols(list);
+    var e = cols[from][idx];
+    if (!e || !e.t.trim()) return list;
+    cols[from].splice(idx, 1);
+    cols[from].push({ t: '', a: '' });
+    var n = list.length;
+    var k = 0;
+    for (var i = n - 1; i >= 0; i--) {
+      if (cols[to][i] && cols[to][i].t.trim()) { k = i + 1; break; }
+    }
+    if (k < n) {
+      cols[to][k] = e;
+    } else {
+      cols[to].push(e);
+      STAGE_COLS.forEach(function (c) { if (c !== to) cols[c].push({ t: '', a: '' }); });
+      n = n + 1;
+    }
+    return stageFinish(list, cols, n);
+  }
+  function stageOpMark(list, rowId, col, label) {
+    return list.map(function (it) {
+      if (it.id !== rowId) return it;
+      var u = {};
+      Object.keys(it).forEach(function (k) { u[k] = it[k]; });
+      var names = stageAssn(it, col) ? stageAssn(it, col).split(', ') : [];
+      if (names.indexOf(label) === -1) names.push(label);
+      u[col + 'Assigned'] = names.join(', ').slice(0, 200);
+      return u;
     });
   }
 
@@ -5126,7 +5223,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     // Permits lists: their own columns (Job on the left, Misc on the right), then the Remove column.
     if (lookMode) headLabels.splice(1, 0, 'Notes');
     if (permitMode) headLabels = ['Job', 'P.O. #', 'Permit Type', 'Permit #', 'Address', 'City', 'Phone #', 'Misc', ''];
-    if (stagesMode) headLabels = ['Slab', 'Rough', 'Set', ''];
+    if (stagesMode) headLabels = ['Slab', 'Rough', 'Set-Out'];
     headLabels.forEach(function (labelText) {
       var cell = document.createElement('span');
       cell.textContent = labelText;
@@ -5244,11 +5341,57 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       }
 
       if (stagesMode) {
-        ['slab', 'rough', 'set'].forEach(function (k) {
+        STAGE_COLS.forEach(function (k) {
+          var cell = document.createElement('div');
+          var assignedLabel = stageAssn(item, k);
+          cell.className = 'stage-cell' + (assignedLabel ? ' is-assigned' : '');
           var f = makeProjectField(k, 'text');
           f.maxLength = 100;
-          f.setAttribute('aria-label', k.charAt(0).toUpperCase() + k.slice(1));
-          row.appendChild(f);
+          f.setAttribute('aria-label', STAGE_LABELS[k]);
+          var aBtn = document.createElement('button');
+          aBtn.type = 'button';
+          aBtn.className = 'project-assign-btn';
+          aBtn.textContent = 'Assign';
+          aBtn.disabled = disableControls;
+          if (assignedLabel) aBtn.title = 'Assigned to ' + assignedLabel;
+          var rBtn = document.createElement('button');
+          rBtn.type = 'button';
+          rBtn.className = 'project-remove-btn';
+          rBtn.textContent = 'Remove';
+          rBtn.disabled = disableControls;
+          function syncBtns() { var has = !!f.value.trim(); aBtn.hidden = !has; rBtn.hidden = !has; }
+          f.addEventListener('input', syncBtns);
+          syncBtns();
+          // Keep the cursor in the box while a button is pressed, so the box is not redrawn under the click.
+          aBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          rBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+          // Saves what is typed in the box first (if it was not saved yet), then runs the action.
+          function commitThen(action) {
+            var stored = '';
+            var cur = projectsDocsCache[supKey] || [];
+            for (var si = 0; si < cur.length; si++) { if (cur[si].id === item.id) { stored = stageText(cur[si], k); break; } }
+            var v = f.value;
+            if (v === stored) { action(); return; }
+            changeProjectsList(supKey, function (list) {
+              return list.map(function (it) {
+                if (it.id !== item.id) return it;
+                var u = {};
+                Object.keys(it).forEach(function (kk) { u[kk] = it[kk]; });
+                u[k] = v;
+                return u;
+              });
+            }).then(function (ok) { if (ok) action(); });
+          }
+          aBtn.addEventListener('click', function () { commitThen(function () { openAssignDialog(supKey, item.id, k); }); });
+          rBtn.addEventListener('click', function () {
+            commitThen(function () {
+              changeProjectsList(supKey, function (list) { return stageOpRemove(list, item.id, k); });
+            });
+          });
+          cell.appendChild(f);
+          cell.appendChild(aBtn);
+          cell.appendChild(rBtn);
+          row.appendChild(cell);
         });
       } else if (permitMode) {
         ['job', 'po', 'permitType', 'permitNo', 'address', 'city', 'phone', 'misc'].forEach(function (k) {
@@ -5311,7 +5454,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
           return list.filter(function (it) { return it.id !== item.id; });
         });
       });
-      row.appendChild(removeBtn);
+      if (!stagesMode) row.appendChild(removeBtn);
 
       table.appendChild(row);
     });
@@ -5616,9 +5759,18 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
   // Truck / Job Foreman's schedule for a run of weekdays. Nothing already on a
   // schedule is ever overwritten: a busy day uses the next free Task slot, and a day
   // with all three slots used is skipped and reported.
-  var assignState = { division: '', supKey: '', itemId: '', busy: false, done: false };
+  var assignState = { division: '', supKey: '', itemId: '', col: '', busy: false, done: false };
   var assignChoices = {};
   var assignColor = '';
+
+  // The job being assigned. For a Job Stages job (one box of a row) this is a small stand-in made from that box's text.
+  function assignItem() {
+    var row = findProjectItem(assignState.supKey, assignState.itemId);
+    if (!row || !assignState.col) return row;
+    var text = stageText(row, assignState.col).trim();
+    if (!text) return null;
+    return { id: row.id + '-' + assignState.col, job: text, startDate: '', contractor: '', contact: '', contactPhone: '', pm: '' };
+  }
 
   function findProjectItem(supKey, id) {
     var list = projectsDocsCache[supKey] || [];
@@ -5628,7 +5780,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     return null;
   }
 
-  function buildAssignOptions(division) {
+  function buildAssignOptions(division, stageCol) {
     var sel = els.assignWho;
     sel.innerHTML = '';
     assignChoices = {};
@@ -5650,6 +5802,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       sel.appendChild(g);
     }
     function scheduleEntry(key) { return { value: 's:' + key, kind: 'schedule', key: key, label: displayNameForPersonKey(key) }; }
+    if (stageCol) {
+      // Job Stages: first choices move the job to another column of the same list.
+      addGroup('Move to column (Job Stages)', STAGE_COLS.filter(function (c) { return c !== stageCol; }).map(function (c) {
+        return { value: 'm:' + c, kind: 'move', key: c, label: STAGE_LABELS[c] };
+      }));
+    }
     if (division === 'HVAC') {
       addGroup('Job Foremen (schedule)', ['hvac1', 'hvac2', 'hvac3', 'hvac4', 'hvac5', 'hvac6', 'hvac7'].map(scheduleEntry));
     } else {
@@ -5677,7 +5835,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.assignSchedWrap.hidden = !(choice && choice.kind === 'schedule');
     els.assignNote.textContent = (choice && choice.kind === 'projects')
       ? 'Adds this job to ' + choice.label + '’s Projects list.'
-      : '';
+      : ((choice && choice.kind === 'move') ? 'Moves this job to the bottom of the ' + choice.label + ' column.' : '');
   }
 
   function assignMessage(text) {
@@ -5685,12 +5843,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.assignMsg.hidden = !text;
   }
 
-  function openAssignDialog(supKey, itemId) {
+  function openAssignDialog(supKey, itemId, stageCol) {
     if (!isAdminUser) return;
-    var item = findProjectItem(supKey, itemId);
+    assignState = { division: (supKey === ADMIN_FUTURE_HVAC) ? 'HVAC' : 'Plumbing', supKey: supKey, itemId: itemId, col: stageCol || '', busy: false, done: false };
+    var item = assignItem();
     if (!item) return;
-    assignState = { division: (supKey === ADMIN_FUTURE_HVAC) ? 'HVAC' : 'Plumbing', supKey: supKey, itemId: itemId, busy: false, done: false };
-    buildAssignOptions(assignState.division);
+    buildAssignOptions(assignState.division, assignState.col);
     els.assignJobLine.textContent = (item.job || '(no job name)') + (item.contractor ? ' — ' + item.contractor : '');
     els.assignStart.value = '';
     els.assignEnd.value = '';
@@ -5822,8 +5980,29 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (assignState.busy || assignState.done) return;
     var choice = assignChoices[els.assignWho.value];
     if (!choice) { assignMessage('Choose who to assign this job to.'); return; }
-    var item = findProjectItem(assignState.supKey, assignState.itemId);
+    var item = assignItem();
     if (!item) { assignMessage('That job is no longer on the list.'); return; }
+    if (choice.kind === 'move') {
+      assignState.busy = true;
+      els.assignGoBtn.disabled = true;
+      els.assignGoBtn.textContent = 'Moving…';
+      assignMessage('');
+      var mvRow = assignState.itemId; var mvFrom = assignState.col; var mvKey = assignState.supKey;
+      changeProjectsList(mvKey, function (list) { return stageOpMove(list, mvRow, mvFrom, choice.key); }).then(function (ok) {
+        assignState.busy = false;
+        if (!ok) {
+          els.assignGoBtn.disabled = false;
+          els.assignGoBtn.textContent = 'Assign';
+          assignMessage('Couldn’t move this job. Nothing was changed. Try again.');
+          return;
+        }
+        assignState.done = true;
+        els.assignGoBtn.textContent = 'Moved';
+        els.assignCancelBtn.textContent = 'Close';
+        assignMessage('Moved to the ' + choice.label + ' column.');
+      });
+      return;
+    }
     var job = {
       jobName: (item.job || '').trim().slice(0, 60),
       contractor: (item.contractor || '').trim().slice(0, 60),
@@ -5858,7 +6037,14 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       assignState.done = true;
       els.assignGoBtn.textContent = 'Assigned';
       els.assignCancelBtn.textContent = 'Close';
-      if (res.applied > 0 || res.already > 0) markAssigned(assignState.supKey, assignState.itemId, choice.label);
+      if (res.applied > 0 || res.already > 0) {
+        if (assignState.col) {
+          var stRow = assignState.itemId; var stCol = assignState.col;
+          changeProjectsList(assignState.supKey, function (list) { return stageOpMark(list, stRow, stCol, choice.label); });
+        } else {
+          markAssigned(assignState.supKey, assignState.itemId, choice.label);
+        }
+      }
       var lines = [];
       if (choice.kind === 'projects') {
         lines.push(res.applied ? ('Added to ' + choice.label + '’s Projects list.') : (choice.label + '’s Projects list already has this job.'));
