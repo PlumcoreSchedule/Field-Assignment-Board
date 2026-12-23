@@ -3517,6 +3517,27 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     }
     return stageFinish(list, cols, n);
   }
+  // Adds a job (just its name) to the bottom of one column; nothing is added if that column already has it.
+  function stageOpAdd(list, col, text) {
+    var cols = stageCols(list);
+    var lower = text.toLowerCase();
+    for (var i = 0; i < cols[col].length; i++) {
+      if (cols[col][i].t.trim().toLowerCase() === lower) return { list: list, present: true };
+    }
+    var n = list.length;
+    var k = 0;
+    for (var j = n - 1; j >= 0; j--) {
+      if (cols[col][j] && cols[col][j].t.trim()) { k = j + 1; break; }
+    }
+    if (k < n) {
+      cols[col][k] = { t: text, a: '' };
+    } else {
+      cols[col].push({ t: text, a: '' });
+      STAGE_COLS.forEach(function (c) { if (c !== col) cols[c].push({ t: '', a: '' }); });
+      n = n + 1;
+    }
+    return { list: stageFinish(list, cols, n), present: false };
+  }
   function stageOpMark(list, rowId, col, label) {
     return list.map(function (it) {
       if (it.id !== rowId) return it;
@@ -5779,7 +5800,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     return null;
   }
 
-  function buildAssignOptions(division, stageCol) {
+  function buildAssignOptions(division, stageCol, addToStages) {
     var sel = els.assignWho;
     sel.innerHTML = '';
     assignChoices = {};
@@ -5801,6 +5822,12 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
       sel.appendChild(g);
     }
     function scheduleEntry(key) { return { value: 's:' + key, kind: 'schedule', key: key, label: displayNameForPersonKey(key) }; }
+    if (addToStages) {
+      // Plumbing Awarded list: first choices send the job to a column of the Job Stages list.
+      addGroup('Job Stages', STAGE_COLS.map(function (c) {
+        return { value: 'j:' + c, kind: 'stage', key: c, label: STAGE_LABELS[c] };
+      }));
+    }
     if (stageCol) {
       // Job Stages: first choices move the job to another column of the same list.
       addGroup('Move to column (Job Stages)', STAGE_COLS.filter(function (c) { return c !== stageCol; }).map(function (c) {
@@ -5834,7 +5861,8 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     els.assignSchedWrap.hidden = !(choice && choice.kind === 'schedule');
     els.assignNote.textContent = (choice && choice.kind === 'projects')
       ? 'Adds this job to ' + choice.label + '’s Projects list.'
-      : ((choice && choice.kind === 'move') ? 'Moves this job to the bottom of the ' + choice.label + ' column.' : '');
+      : ((choice && choice.kind === 'move') ? 'Moves this job to the bottom of the ' + choice.label + ' column.'
+        : ((choice && choice.kind === 'stage') ? 'Adds this job to the bottom of the ' + choice.label + ' column in Job Stages.' : ''));
   }
 
   function assignMessage(text) {
@@ -5847,7 +5875,7 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     assignState = { division: (supKey === ADMIN_FUTURE_HVAC) ? 'HVAC' : 'Plumbing', supKey: supKey, itemId: itemId, col: stageCol || '', busy: false, done: false };
     var item = assignItem();
     if (!item) return;
-    buildAssignOptions(assignState.division, assignState.col);
+    buildAssignOptions(assignState.division, assignState.col, supKey === ADMIN_FUTURE_PLUMBING);
     els.assignJobLine.textContent = (item.job || '(no job name)') + (item.contractor ? ' — ' + item.contractor : '');
     els.assignStart.value = '';
     els.assignEnd.value = '';
@@ -5981,6 +6009,36 @@ var TIMEOFF_EMAILJS_RECIPIENT_HVAC = 'jhendricks@plumcore.com, tom@plumcore.com'
     if (!choice) { assignMessage('Choose who to assign this job to.'); return; }
     var item = assignItem();
     if (!item) { assignMessage('That job is no longer on the list.'); return; }
+    if (choice.kind === 'stage') {
+      var stName = (item.job || '').trim().slice(0, 100);
+      if (!stName) { assignMessage('Give the job a name first.'); return; }
+      assignState.busy = true;
+      els.assignGoBtn.disabled = true;
+      els.assignGoBtn.textContent = 'Assigning…';
+      assignMessage('');
+      ensureProjectsSub(ADMIN_STAGES);
+      var stPresent = false;
+      var stRow = assignState.itemId; var stSup = assignState.supKey;
+      changeProjectsList(ADMIN_STAGES, function (list) {
+        var r = stageOpAdd(list, choice.key, stName);
+        stPresent = r.present;
+        return r.list;
+      }).then(function (ok) {
+        assignState.busy = false;
+        if (!ok) {
+          els.assignGoBtn.disabled = false;
+          els.assignGoBtn.textContent = 'Assign';
+          assignMessage('Couldn’t add this job to Job Stages. Nothing was changed. Try again.');
+          return;
+        }
+        assignState.done = true;
+        els.assignGoBtn.textContent = 'Assigned';
+        els.assignCancelBtn.textContent = 'Close';
+        markAssigned(stSup, stRow, 'Job Stages - ' + choice.label);
+        assignMessage(stPresent ? ('The ' + choice.label + ' column in Job Stages already has this job.') : ('Added to the ' + choice.label + ' column in Job Stages.'));
+      });
+      return;
+    }
     if (choice.kind === 'move') {
       assignState.busy = true;
       els.assignGoBtn.disabled = true;
